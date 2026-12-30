@@ -556,78 +556,7 @@
     max-width: 440px;
   }
 
-  /* Inline Settings & Confirmation views (in-flow so Arcane's auto-height iframe stays stable) */
-  .su-settings-view {
-    width: 100%;
-    max-width: 720px;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    padding: 0.25rem 0 0.5rem;
-  }
-
-  .su-settings-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .su-settings-title {
-    margin: 0;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    color: var(--foreground, var(--card-foreground));
-  }
-
-  .su-settings-card {
-    background: var(--background);
-    border: 1px solid var(--border);
-    border-radius: var(--radius, 0.5rem);
-    padding: 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-  }
-
-  .su-confirm-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    border-radius: var(--radius, 0.5rem);
-    border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 42%, transparent);
-    background: color-mix(in srgb, var(--warning, #f59e0b) 10%, var(--background));
-  }
-
-  .su-confirm-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    max-width: 680px;
-  }
-
-  .su-confirm-title {
-    font-size: 0.84rem;
-    font-weight: 600;
-    color: var(--foreground, var(--card-foreground));
-  }
-
-  .su-confirm-desc {
-    margin: 0;
-    font-size: 0.8rem;
-    line-height: 1.45;
-    color: var(--muted-foreground);
-  }
-
-  .su-confirm-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-shrink: 0;
-  }
+  /* Unused in-flow modal CSS removed — Settings, Confirm, and Toast render in parent viewport portal */
 
   .su-form-grid {
     display: grid;
@@ -681,17 +610,7 @@
     background: color-mix(in srgb, var(--muted) 60%, transparent);
   }
 
-  .su-toast {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-    padding: 0.4rem 0.75rem;
-    border-radius: calc(var(--radius, 0.5rem) - 2px);
-    background: color-mix(in srgb, var(--muted) 75%, var(--background));
-    border: 1px solid var(--border);
-    color: var(--foreground, var(--card-foreground));
-    font-size: 0.8rem;
-  }
+  /* Portal toast lives in parent document */
 
   /* Compact Dashboard Widget */
   .su-widget-head {
@@ -1259,130 +1178,575 @@
     `;
   }
 
-  function renderSettingsView() {
+  const PORTAL_STYLE_ID = "su-portal-styles";
+  const PORTAL_ROOT_ID = "su-portal-root";
+
+  const PORTAL_CSS = `
+    #${PORTAL_ROOT_ID} {
+      font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      font-size: 0.875rem;
+      line-height: 1.45;
+      color: var(--foreground, var(--card-foreground, #f4f4f5));
+    }
+    #${PORTAL_ROOT_ID} *, #${PORTAL_ROOT_ID} *::before, #${PORTAL_ROOT_ID} *::after {
+      box-sizing: border-box;
+    }
+    .su-portal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+    .su-portal-dialog {
+      width: 100%;
+      max-width: 520px;
+      max-height: min(86vh, 680px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: var(--radius, 0.625rem);
+      border: 1px solid var(--border, #2e2e36);
+      background:
+        linear-gradient(
+          color-mix(in srgb, var(--foreground, #ffffff) 3%, transparent),
+          color-mix(in srgb, var(--foreground, #ffffff) 3%, transparent)
+        ),
+        var(--background, #111114);
+      color: var(--foreground, var(--card-foreground, #f4f4f5));
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+    .su-portal-dialog.is-sm {
+      max-width: 440px;
+    }
+    .su-portal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.9rem 1.1rem;
+      border-bottom: 1px solid var(--border, #26262c);
+      flex-shrink: 0;
+    }
+    .su-portal-title {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--foreground, #f4f4f5);
+    }
+    .su-portal-body {
+      padding: 1rem 1.1rem 1.15rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+    .su-portal-foot {
+      padding: 0.75rem 1.1rem;
+      border-top: 1px solid var(--border, #26262c);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .su-portal-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      border-bottom: 1px solid var(--border, #26262c);
+    }
+    .su-portal-tab {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      padding: 0.45rem 0.7rem;
+      font: inherit;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--muted-foreground, #94a3b8);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+    }
+    .su-portal-tab:hover {
+      color: var(--foreground, #f4f4f5);
+    }
+    .su-portal-tab.active {
+      color: var(--foreground, #f4f4f5);
+      border-bottom-color: var(--primary, #eab308);
+    }
+    .su-portal-count {
+      font-size: 0.7rem;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      padding: 0.1rem 0.4rem;
+      border-radius: 999px;
+      color: var(--muted-foreground, #94a3b8);
+      background: color-mix(in srgb, var(--muted, #27272a) 85%, transparent);
+    }
+    .su-portal-note {
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--muted-foreground, #94a3b8);
+    }
+    .su-portal-note strong {
+      color: var(--foreground, #f4f4f5);
+      font-weight: 550;
+    }
+    .su-portal-err {
+      padding: 0.55rem 0.75rem;
+      border-radius: calc(var(--radius, 0.5rem) - 2px);
+      font-size: 0.8rem;
+      border: 1px solid color-mix(in srgb, var(--destructive, #ef4444) 40%, transparent);
+      background: color-mix(in srgb, var(--destructive, #ef4444) 12%, transparent);
+      color: var(--destructive, #ef4444);
+    }
+    .su-portal-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: calc(var(--radius, 0.5rem) - 2px);
+      border: 1px solid var(--border, #26262c);
+      background: color-mix(in srgb, var(--muted, #27272a) 35%, transparent);
+    }
+    .su-portal-tag {
+      display: inline-block;
+      font-family: var(--font-sans, system-ui, sans-serif);
+      font-size: 0.68rem;
+      font-weight: 500;
+      padding: 0.05rem 0.35rem;
+      margin-left: 0.35rem;
+      border-radius: 4px;
+      border: 1px solid var(--border, #26262c);
+      color: var(--muted-foreground, #94a3b8);
+    }
+    .su-portal-form {
+      border-top: 1px solid var(--border, #26262c);
+      padding-top: 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .su-portal-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .su-portal-preset {
+      appearance: none;
+      height: 1.55rem;
+      padding: 0 0.5rem;
+      font-family: var(--font-mono, ui-monospace, monospace);
+      font-size: 0.72rem;
+      color: var(--muted-foreground, #94a3b8);
+      background: transparent;
+      border: 1px solid var(--border, #26262c);
+      border-radius: calc(var(--radius, 0.5rem) - 3px);
+      cursor: pointer;
+    }
+    .su-portal-preset:hover {
+      color: var(--foreground, #f4f4f5);
+      background: color-mix(in srgb, var(--muted, #27272a) 60%, transparent);
+    }
+    .su-portal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+    .su-portal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .su-portal-field.is-full {
+      grid-column: 1 / -1;
+    }
+    .su-portal-field label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--muted-foreground, #94a3b8);
+    }
+    .su-portal-input {
+      width: 100%;
+      height: 2.1rem;
+      padding: 0 0.65rem;
+      border-radius: calc(var(--radius, 0.5rem) - 2px);
+      border: 1px solid var(--border, #26262c);
+      background: color-mix(in srgb, var(--input, #1c1c21) 55%, var(--background, #111114));
+      color: var(--foreground, #f4f4f5);
+      font: inherit;
+      font-size: 0.8125rem;
+      outline: none;
+    }
+    .su-portal-input:focus {
+      border-color: var(--primary, #eab308);
+    }
+    .su-portal-input::placeholder {
+      color: var(--muted-foreground, #71717a);
+    }
+    .su-portal-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.78rem;
+      color: var(--muted-foreground, #94a3b8);
+      cursor: pointer;
+    }
+    .su-portal-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      height: 1.9rem;
+      padding: 0 0.75rem;
+      border-radius: calc(var(--radius, 0.5rem) - 2px);
+      border: 1px solid var(--border, #26262c);
+      background: transparent;
+      color: var(--foreground, #f4f4f5);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    .su-portal-btn:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--muted, #27272a) 65%, transparent);
+    }
+    .su-portal-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .su-portal-btn.is-icon {
+      width: 1.9rem;
+      padding: 0;
+    }
+    .su-portal-btn.is-accent {
+      background: color-mix(in srgb, var(--primary, #eab308) 16%, transparent);
+      border-color: color-mix(in srgb, var(--primary, #eab308) 38%, transparent);
+      color: var(--primary, #eab308);
+    }
+    .su-portal-btn.is-accent:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--primary, #eab308) 24%, transparent);
+    }
+    .su-portal-btn.is-danger {
+      color: var(--destructive, #ef4444);
+      border-color: color-mix(in srgb, var(--destructive, #ef4444) 35%, transparent);
+    }
+    .su-portal-btn.is-danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--destructive, #ef4444) 12%, transparent);
+    }
+    .su-portal-toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 10000;
+      padding: 0.55rem 0.9rem;
+      border-radius: var(--radius, 0.5rem);
+      border: 1px solid var(--border, #2e2e36);
+      background:
+        linear-gradient(
+          color-mix(in srgb, var(--foreground, #ffffff) 4%, transparent),
+          color-mix(in srgb, var(--foreground, #ffffff) 4%, transparent)
+        ),
+        var(--background, #111114);
+      color: var(--foreground, #f4f4f5);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+      font-size: 0.8125rem;
+    }
+  `;
+
+  function getPortalDoc() {
+    try {
+      if (window.arcane?.document?.body && window.arcane?.document?.head) {
+        return window.arcane.document;
+      }
+    } catch {}
+    return document;
+  }
+
+  function ensurePortalStyles(doc) {
+    if (!doc.getElementById(PORTAL_STYLE_ID)) {
+      const style = doc.createElement("style");
+      style.id = PORTAL_STYLE_ID;
+      style.textContent = PORTAL_CSS;
+      doc.head.appendChild(style);
+    }
+  }
+
+  function cleanupPortal(removeStyles = false) {
+    const doc = getPortalDoc();
+    doc.getElementById(PORTAL_ROOT_ID)?.remove();
+    if (removeStyles) {
+      doc.getElementById(PORTAL_STYLE_ID)?.remove();
+    }
+  }
+
+  function renderSettingsDialogHTML() {
     const settings = state.snapshot?.settings || { registries: [], ignoredServices: [] };
     const regs = settings.registries || [];
     const ignored = settings.ignoredServices || [];
     const f = state.credForm;
 
     return `
-      <section class="su-settings-view" aria-label="Swarm Updates Settings">
-        <div class="su-settings-header">
-          <h3 class="su-settings-title">Swarm Updates Settings</h3>
-          <button type="button" id="su-settings-close" class="su-btn su-btn-sm">Back to Services</button>
-        </div>
-
-        <div class="su-settings-card">
-          <div class="su-tabs" style="border-bottom:1px solid var(--border)">
-            <button type="button" class="su-tab ${state.settingsTab === "registries" ? "active" : ""}" data-settings-tab="registries">
-              Registry Overrides <span class="su-tab-count">${regs.length}</span>
-            </button>
-            <button type="button" class="su-tab ${state.settingsTab === "ignored" ? "active" : ""}" data-settings-tab="ignored">
-              Ignored Services <span class="su-tab-count">${ignored.length}</span>
-            </button>
+      <div class="su-portal-backdrop" id="su-settings-backdrop">
+        <div class="su-portal-dialog" role="dialog" aria-modal="true" aria-label="Swarm Updates Settings">
+          <div class="su-portal-head">
+            <h3 class="su-portal-title">Swarm Updates Settings</h3>
+            <button type="button" id="su-settings-close" class="su-portal-btn is-icon" aria-label="Close settings">✕</button>
           </div>
+          <div class="su-portal-body">
+            <div class="su-portal-tabs" role="tablist">
+              <button type="button" class="su-portal-tab ${state.settingsTab === "registries" ? "active" : ""}" data-settings-tab="registries">
+                Registry Overrides <span class="su-portal-count">${regs.length}</span>
+              </button>
+              <button type="button" class="su-portal-tab ${state.settingsTab === "ignored" ? "active" : ""}" data-settings-tab="ignored">
+                Ignored Services <span class="su-portal-count">${ignored.length}</span>
+              </button>
+            </div>
 
-          ${state.settingsError ? `<div class="su-notice is-error">${esc(state.settingsError)}</div>` : ""}
+            ${state.settingsError ? `<div class="su-portal-err">${esc(state.settingsError)}</div>` : ""}
 
-          ${
-            state.settingsTab === "registries"
-              ? `
-                <div class="su-subnote" style="line-height:1.45">
-                  Swarm Updates automatically uses all logins configured in Arcane's <strong>Settings → Container Registries</strong>.
-                  Add credentials here only if you want a plugin-specific override or plain HTTP access for a self-hosted registry.
-                </div>
+            ${
+              state.settingsTab === "registries"
+                ? `
+                  <div class="su-portal-note">
+                    Swarm Updates automatically uses all logins configured in Arcane's <strong>Settings → Container Registries</strong>.
+                    Add credentials here only if you want a plugin-specific override or plain HTTP access for a self-hosted registry.
+                  </div>
 
-                ${
-                  regs.length > 0
-                    ? regs.map((r) => `
-                      <div class="su-cred-row">
-                        <div>
-                          <div style="font-family:var(--font-mono);font-size:0.8rem;font-weight:500">
-                            ${esc(r.host)}
-                            ${r.insecure ? `<span class="su-subtle-tag">HTTP</span>` : ""}
-                            ${r.source === "config" ? `<span class="su-subtle-tag">plugins.yaml</span>` : ""}
+                  ${
+                    regs.length > 0
+                      ? regs.map((r) => `
+                        <div class="su-portal-row">
+                          <div>
+                            <div style="font-family:var(--font-mono,ui-monospace,monospace);font-size:0.8rem;font-weight:500">
+                              ${esc(r.host)}
+                              ${r.insecure ? `<span class="su-portal-tag">HTTP</span>` : ""}
+                              ${r.source === "config" ? `<span class="su-portal-tag">plugins.yaml</span>` : ""}
+                            </div>
+                            <div class="su-portal-note">User: ${esc(r.username || "—")} · Token: ${r.hasToken ? "•••••••• (saved)" : "not set"}</div>
                           </div>
-                          <div class="su-subnote">User: ${esc(r.username || "—")} · Token: ${r.hasToken ? "•••••••• (saved)" : "not set"}</div>
+                          <div style="display:inline-flex;gap:0.35rem">
+                            <button type="button" class="su-portal-btn" data-edit-reg="${esc(r.host)}">Edit</button>
+                            ${r.source !== "config" ? `<button type="button" class="su-portal-btn is-danger" data-del-reg="${esc(r.host)}" ${state.settingsSaving ? "disabled" : ""}>Remove</button>` : ""}
+                          </div>
                         </div>
-                        <div class="su-row-actions">
-                          <button type="button" class="su-btn su-btn-sm" data-edit-reg="${esc(r.host)}">Edit</button>
-                          ${r.source !== "config" ? `<button type="button" class="su-btn su-btn-sm su-btn-danger" data-del-reg="${esc(r.host)}" ${state.settingsSaving ? "disabled" : ""}>Remove</button>` : ""}
+                      `).join("")
+                      : `<div class="su-portal-note">No custom overrides configured (using Arcane's saved Container Registries).</div>`
+                  }
+
+                  <form id="su-cred-form" class="su-portal-form">
+                    <div style="font-size:0.8125rem;font-weight:600">${f.editing ? `Edit ${esc(f.host)}` : "Add Registry Override"}</div>
+                    <div class="su-portal-presets">
+                      <button type="button" class="su-portal-preset" data-preset-host="ghcr.io">ghcr.io</button>
+                      <button type="button" class="su-portal-preset" data-preset-host="registry-1.docker.io">docker.io</button>
+                      <button type="button" class="su-portal-preset" data-preset-host="lscr.io">lscr.io</button>
+                      <button type="button" class="su-portal-preset" data-preset-host="quay.io">quay.io</button>
+                    </div>
+                    <div class="su-portal-grid">
+                      <div class="su-portal-field is-full">
+                        <label for="su-cred-host">Registry Host</label>
+                        <input id="su-cred-host" class="su-portal-input" type="text" placeholder="ghcr.io or registry.example.com" value="${esc(f.host)}" required />
+                      </div>
+                      <div class="su-portal-field">
+                        <label for="su-cred-user">Username</label>
+                        <input id="su-cred-user" class="su-portal-input" type="text" placeholder="username" value="${esc(f.username)}" autocomplete="off" />
+                      </div>
+                      <div class="su-portal-field">
+                        <label for="su-cred-token">Token / Password</label>
+                        <input id="su-cred-token" class="su-portal-input" type="password" placeholder="${f.editing ? "Leave blank to keep existing" : "PAT or token"}" value="${esc(f.token)}" autocomplete="new-password" />
+                      </div>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding-top:0.25rem">
+                      <label class="su-portal-check">
+                        <input id="su-cred-insecure" type="checkbox" ${f.insecure ? "checked" : ""} />
+                        <span>Use plain HTTP (self-hosted insecure registry)</span>
+                      </label>
+                      <div style="display:inline-flex;gap:0.45rem;margin-left:auto">
+                        ${f.editing ? `<button type="button" id="su-cred-cancel" class="su-portal-btn">Cancel</button>` : ""}
+                        <button type="submit" class="su-portal-btn is-accent" ${state.settingsSaving ? "disabled" : ""}>
+                          ${state.settingsSaving ? "Saving…" : "Save Override"}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                `
+                : `
+                  <div class="su-portal-note">
+                    Ignored services are excluded from <strong>Updates Available</strong> and <strong>Update All</strong>. You can still inspect or force-update them manually.
+                  </div>
+                  ${
+                    ignored.length === 0
+                      ? `<div class="su-portal-note" style="text-align:center;padding:1.25rem 0;border:1px dashed var(--border,#26262c);border-radius:6px">No ignored services</div>`
+                      : ignored.map((name) => `
+                        <div class="su-portal-row">
+                          <span style="font-family:var(--font-mono,ui-monospace,monospace);font-size:0.8rem">${esc(name)}</span>
+                          <button type="button" class="su-portal-btn" data-unignore-name="${esc(name)}" ${state.settingsSaving ? "disabled" : ""}>Restore</button>
                         </div>
-                      </div>
-                    `).join("")
-                    : `<div class="su-subnote">No custom overrides configured (using Arcane's saved Container Registries).</div>`
-                }
-
-                <form id="su-cred-form" style="border-top:1px solid var(--border);padding-top:0.8rem;display:flex;flex-direction:column;gap:0.65rem">
-                  <div style="font-size:0.8125rem;font-weight:550">${f.editing ? `Edit ${esc(f.host)}` : "Add Registry Override"}</div>
-                  <div class="su-presets">
-                    <button type="button" class="su-preset-btn" data-preset-host="ghcr.io">ghcr.io</button>
-                    <button type="button" class="su-preset-btn" data-preset-host="registry-1.docker.io">docker.io</button>
-                    <button type="button" class="su-preset-btn" data-preset-host="lscr.io">lscr.io</button>
-                    <button type="button" class="su-preset-btn" data-preset-host="quay.io">quay.io</button>
-                  </div>
-                  <div class="su-form-grid">
-                    <div class="su-field is-full">
-                      <label for="su-cred-host">Registry Host</label>
-                      <input id="su-cred-host" type="text" placeholder="ghcr.io or registry.example.com" value="${esc(f.host)}" required />
-                    </div>
-                    <div class="su-field">
-                      <label for="su-cred-user">Username</label>
-                      <input id="su-cred-user" type="text" placeholder="username" value="${esc(f.username)}" autocomplete="off" />
-                    </div>
-                    <div class="su-field">
-                      <label for="su-cred-token">Token / Password</label>
-                      <input id="su-cred-token" type="password" placeholder="${f.editing ? "Leave blank to keep existing" : "PAT or token"}" value="${esc(f.token)}" autocomplete="new-password" />
-                    </div>
-                  </div>
-                  <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.78rem;color:var(--muted-foreground);cursor:pointer">
-                    <input id="su-cred-insecure" type="checkbox" ${f.insecure ? "checked" : ""} />
-                    <span>Use plain HTTP (self-hosted insecure registry)</span>
-                  </label>
-                  <div style="display:flex;gap:0.5rem;justify-content:flex-end">
-                    ${f.editing ? `<button type="button" id="su-cred-cancel" class="su-btn su-btn-sm">Cancel</button>` : ""}
-                    <button type="submit" class="su-btn su-btn-sm su-btn-accent" ${state.settingsSaving ? "disabled" : ""}>
-                      ${state.settingsSaving ? "Saving…" : "Save Override"}
-                    </button>
-                  </div>
-                </form>
-              `
-              : `
-                <div class="su-subnote" style="line-height:1.45">
-                  Ignored services are excluded from Updates Available and Update All. You can still inspect or force-update them manually.
-                </div>
-                ${
-                  ignored.length === 0
-                    ? `<div class="su-subnote">No ignored services.</div>`
-                    : ignored.map((name) => `
-                      <div class="su-cred-row">
-                        <span style="font-family:var(--font-mono);font-size:0.8rem">${esc(name)}</span>
-                        <button type="button" class="su-btn su-btn-sm" data-unignore-name="${esc(name)}" ${state.settingsSaving ? "disabled" : ""}>Restore</button>
-                      </div>
-                    `).join("")
-                }
-              `
-          }
-        </div>
-      </section>
-    `;
-  }
-
-  function renderConfirmBanner() {
-    if (!state.confirmModal) return "";
-    const m = state.confirmModal;
-    return `
-      <div class="su-confirm-banner" role="alertdialog" aria-label="${esc(m.title)}">
-        <div class="su-confirm-copy">
-          <div class="su-confirm-title">${esc(m.title)}</div>
-          <p class="su-confirm-desc">${esc(m.message)}</p>
-        </div>
-        <div class="su-confirm-actions">
-          <button type="button" id="su-confirm-cancel" class="su-btn su-btn-sm">Cancel</button>
-          <button type="button" id="su-confirm-proceed" class="su-btn su-btn-sm su-btn-accent">Update</button>
+                      `).join("")
+                  }
+                `
+            }
+          </div>
         </div>
       </div>
     `;
+  }
+
+  function renderConfirmDialogHTML() {
+    const m = state.confirmModal;
+    return `
+      <div class="su-portal-backdrop" id="su-confirm-backdrop">
+        <div class="su-portal-dialog is-sm" role="alertdialog" aria-modal="true" aria-label="${esc(m.title)}">
+          <div class="su-portal-head">
+            <h3 class="su-portal-title">${esc(m.title)}</h3>
+            <button type="button" id="su-confirm-close" class="su-portal-btn is-icon" aria-label="Close">✕</button>
+          </div>
+          <div class="su-portal-body">
+            <p class="su-portal-note" style="margin:0;font-size:0.84rem">${esc(m.message)}</p>
+          </div>
+          <div class="su-portal-foot">
+            <button type="button" id="su-confirm-cancel" class="su-portal-btn">Cancel</button>
+            <button type="button" id="su-confirm-proceed" class="su-portal-btn is-accent">Update</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPortal() {
+    const hasPortal = !isWidget && (state.settingsOpen || state.confirmModal || state.toast);
+    if (!hasPortal) {
+      cleanupPortal(false);
+      return;
+    }
+
+    const doc = getPortalDoc();
+    ensurePortalStyles(doc);
+    let container = doc.getElementById(PORTAL_ROOT_ID);
+    if (!container) {
+      container = doc.createElement("div");
+      container.id = PORTAL_ROOT_ID;
+      doc.body.appendChild(container);
+    }
+
+    let portalHTML = "";
+    if (state.settingsOpen) portalHTML += renderSettingsDialogHTML();
+    if (state.confirmModal) portalHTML += renderConfirmDialogHTML();
+    if (state.toast) portalHTML += `<div class="su-portal-toast" role="status">${esc(state.toast)}</div>`;
+    container.innerHTML = portalHTML;
+
+    bindPortalEvents(container);
+  }
+
+  function bindPortalEvents(container) {
+    container.querySelector("#su-settings-close")?.addEventListener("click", () => {
+      state.settingsOpen = false;
+      render();
+    });
+    container.querySelector("#su-settings-backdrop")?.addEventListener("click", (e) => {
+      if (e.target.id === "su-settings-backdrop") {
+        state.settingsOpen = false;
+        render();
+      }
+    });
+
+    container.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.settingsTab = btn.getAttribute("data-settings-tab") || "registries";
+        state.settingsError = "";
+        renderPortal();
+      });
+    });
+
+    container.querySelectorAll("[data-preset-host]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.credForm.host = btn.getAttribute("data-preset-host") || "";
+        const hostEl = container.querySelector("#su-cred-host");
+        if (hostEl) {
+          hostEl.value = state.credForm.host;
+          hostEl.focus();
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-edit-reg]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const host = btn.getAttribute("data-edit-reg") || "";
+        const reg = (state.snapshot?.settings?.registries || []).find((r) => r.host === host);
+        if (reg) {
+          state.credForm = {
+            host: reg.host,
+            username: reg.username || "",
+            token: "",
+            insecure: Boolean(reg.insecure),
+            editing: true,
+          };
+          renderPortal();
+        }
+      });
+    });
+
+    container.querySelector("#su-cred-cancel")?.addEventListener("click", () => {
+      state.credForm = { host: "", username: "", token: "", insecure: false, editing: false };
+      renderPortal();
+    });
+
+    container.querySelectorAll("[data-del-reg]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const host = btn.getAttribute("data-del-reg") || "";
+        if (host) void callSaveSettings({ action: "delete-registry", host }, `Removed override for ${host}`);
+      });
+    });
+
+    container.querySelector("#su-cred-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const host = container.querySelector("#su-cred-host")?.value?.trim() || "";
+      const username = container.querySelector("#su-cred-user")?.value?.trim() || "";
+      const token = container.querySelector("#su-cred-token")?.value?.trim() || "";
+      const insecure = Boolean(container.querySelector("#su-cred-insecure")?.checked);
+      const ok = await callSaveSettings(
+        { action: "upsert-registry", host, username, token, insecure, keepToken: state.credForm.editing },
+        `Saved override for ${host}`
+      );
+      if (ok) {
+        state.credForm = { host: "", username: "", token: "", insecure: false, editing: false };
+        render();
+      }
+    });
+
+    container.querySelectorAll("[data-unignore-name]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const serviceName = btn.getAttribute("data-unignore-name") || "";
+        if (serviceName) void callSaveSettings({ action: "toggle-ignore", serviceName, ignored: false }, `Restored ${serviceName}`);
+      });
+    });
+
+    const closeConfirm = () => {
+      state.confirmModal = null;
+      renderPortal();
+    };
+    container.querySelector("#su-confirm-cancel")?.addEventListener("click", closeConfirm);
+    container.querySelector("#su-confirm-close")?.addEventListener("click", closeConfirm);
+    container.querySelector("#su-confirm-backdrop")?.addEventListener("click", (e) => {
+      if (e.target.id === "su-confirm-backdrop") closeConfirm();
+    });
+    container.querySelector("#su-confirm-proceed")?.addEventListener("click", () => {
+      const ids = state.confirmModal?.serviceIds || [];
+      if (ids.length) requestForceUpdate(ids, { confirmed: true });
+    });
   }
 
   function render() {
@@ -1429,24 +1793,24 @@
     let html = `
       <header class="su-header">
         <nav class="su-tabs" role="tablist" aria-label="Swarm update views">
-          <button type="button" class="su-tab ${!state.settingsOpen && state.filterTab === "updates" ? "active" : ""}" data-tab="updates" role="tab">
+          <button type="button" class="su-tab ${state.filterTab === "updates" ? "active" : ""}" data-tab="updates" role="tab">
             ${ICONS.update}
             <span>Updates Available</span>
             ${(summary.updatesAvailable ?? 0) > 0 ? `<span class="su-tab-count is-primary">${summary.updatesAvailable}</span>` : ""}
           </button>
-          <button type="button" class="su-tab ${!state.settingsOpen && state.filterTab === "all" ? "active" : ""}" data-tab="all" role="tab">
+          <button type="button" class="su-tab ${state.filterTab === "all" ? "active" : ""}" data-tab="all" role="tab">
             ${ICONS.layers}
             <span>All Services</span>
             ${(summary.totalServices ?? 0) > 0 ? `<span class="su-tab-count">${summary.totalServices}</span>` : ""}
           </button>
-          <button type="button" class="su-tab ${!state.settingsOpen && state.filterTab === "attention" ? "active" : ""}" data-tab="attention" role="tab">
+          <button type="button" class="su-tab ${state.filterTab === "attention" ? "active" : ""}" data-tab="attention" role="tab">
             ${ICONS.alert}
             <span>Attention</span>
             ${(summary.needsAttention ?? 0) > 0 ? `<span class="su-tab-count is-warn">${summary.needsAttention}</span>` : ""}
           </button>
           ${
             (summary.ignored ?? 0) > 0
-              ? `<button type="button" class="su-tab ${!state.settingsOpen && state.filterTab === "ignored" ? "active" : ""}" data-tab="ignored" role="tab">
+              ? `<button type="button" class="su-tab ${state.filterTab === "ignored" ? "active" : ""}" data-tab="ignored" role="tab">
                    ${ICONS.eyeOff}
                    <span>Ignored</span>
                    <span class="su-tab-count">${summary.ignored}</span>
@@ -1471,12 +1835,6 @@
         </div>
       </header>
     `;
-
-    if (state.toast) {
-      html += `<div class="su-toast" role="status">${esc(state.toast)}</div>`;
-    }
-
-    html += renderConfirmBanner();
 
     if (state.error) {
       html += `
@@ -1514,13 +1872,6 @@
           <p class="su-empty-desc">Ensure Swarm mode is enabled on a visible manager environment and this plugin has Swarm permissions.</p>
         </div>
       `;
-      root.innerHTML = html;
-      bindEvents();
-      return;
-    }
-
-    if (state.settingsOpen) {
-      html += renderSettingsView();
       root.innerHTML = html;
       bindEvents();
       return;
@@ -1711,6 +2062,7 @@
 
     root.innerHTML = html;
     bindEvents();
+    renderPortal();
 
     if (wasSearchFocused) {
       const nextSearch = document.getElementById("su-search-input");
@@ -1732,89 +2084,14 @@
     });
 
     document.getElementById("su-settings-btn")?.addEventListener("click", () => {
-      state.settingsOpen = !state.settingsOpen;
+      state.settingsOpen = true;
       state.settingsError = "";
-      if (state.settingsOpen) {
-        state.credForm = { host: "", username: "", token: "", insecure: false, editing: false };
-      }
-      render();
-    });
-    document.getElementById("su-settings-close")?.addEventListener("click", () => {
-      state.settingsOpen = false;
-      render();
-    });
-
-    document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.settingsTab = btn.getAttribute("data-settings-tab") || "registries";
-        state.settingsError = "";
-        render();
-      });
-    });
-
-    document.querySelectorAll("[data-preset-host]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.credForm.host = btn.getAttribute("data-preset-host") || "";
-        const hostEl = document.getElementById("su-cred-host");
-        if (hostEl) hostEl.value = state.credForm.host;
-      });
-    });
-
-    document.querySelectorAll("[data-edit-reg]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const host = btn.getAttribute("data-edit-reg") || "";
-        const reg = (state.snapshot?.settings?.registries || []).find((r) => r.host === host);
-        if (reg) {
-          state.credForm = {
-            host: reg.host,
-            username: reg.username || "",
-            token: "",
-            insecure: Boolean(reg.insecure),
-            editing: true,
-          };
-          render();
-        }
-      });
-    });
-
-    document.getElementById("su-cred-cancel")?.addEventListener("click", () => {
       state.credForm = { host: "", username: "", token: "", insecure: false, editing: false };
       render();
     });
 
-    document.querySelectorAll("[data-del-reg]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const host = btn.getAttribute("data-del-reg") || "";
-        if (host) void callSaveSettings({ action: "delete-registry", host }, `Removed override for ${host}`);
-      });
-    });
-
-    document.getElementById("su-cred-form")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const host = document.getElementById("su-cred-host")?.value?.trim() || "";
-      const username = document.getElementById("su-cred-user")?.value?.trim() || "";
-      const token = document.getElementById("su-cred-token")?.value?.trim() || "";
-      const insecure = Boolean(document.getElementById("su-cred-insecure")?.checked);
-      const ok = await callSaveSettings(
-        { action: "upsert-registry", host, username, token, insecure, keepToken: state.credForm.editing },
-        `Saved override for ${host}`
-      );
-      if (ok) {
-        state.credForm = { host: "", username: "", token: "", insecure: false, editing: false };
-        render();
-      }
-    });
-
-    document.querySelectorAll("[data-unignore-name]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const serviceName = btn.getAttribute("data-unignore-name") || "";
-        if (serviceName) void callSaveSettings({ action: "toggle-ignore", serviceName, ignored: false }, `Restored ${serviceName}`);
-      });
-    });
-
     document.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.settingsOpen = false;
         state.filterTab = btn.getAttribute("data-tab") || "updates";
         render();
       });
@@ -1913,42 +2190,38 @@
     document.querySelectorAll("[data-copy]").forEach((btn) => {
       btn.addEventListener("click", () => copyDigest(btn.getAttribute("data-copy") || ""));
     });
-
-    document.getElementById("su-confirm-cancel")?.addEventListener("click", () => {
-      state.confirmModal = null;
-      render();
-    });
-    document.getElementById("su-confirm-proceed")?.addEventListener("click", () => {
-      const ids = state.confirmModal?.serviceIds || [];
-      if (ids.length) requestForceUpdate(ids, { confirmed: true });
-    });
   }
 
   const signal = window.arcane?.signal;
-  window.addEventListener(
-    "keydown",
-    (e) => {
-      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const tag = document.activeElement?.tagName;
-        if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
-          const input = document.getElementById("su-search-input");
-          if (input) {
-            e.preventDefault();
-            input.focus();
-          }
-        }
-      } else if (e.key === "Escape") {
-        if (state.confirmModal) {
-          state.confirmModal = null;
-          render();
-        } else if (state.settingsOpen) {
-          state.settingsOpen = false;
-          render();
+  const handleKeyDown = (e) => {
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !state.settingsOpen && !state.confirmModal) {
+      const tag = e.target?.tagName;
+      if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        const input = document.getElementById("su-search-input");
+        if (input) {
+          e.preventDefault();
+          input.focus();
         }
       }
-    },
-    signal ? { signal } : undefined
-  );
+    } else if (e.key === "Escape") {
+      if (state.confirmModal) {
+        state.confirmModal = null;
+        renderPortal();
+      } else if (state.settingsOpen) {
+        state.settingsOpen = false;
+        render();
+      }
+    }
+  };
+  window.addEventListener("keydown", handleKeyDown, signal ? { signal } : undefined);
+  const portalDoc = getPortalDoc();
+  if (portalDoc !== document) {
+    portalDoc.addEventListener("keydown", handleKeyDown, signal ? { signal } : undefined);
+  }
+  if (signal) {
+    signal.addEventListener("abort", () => cleanupPortal(true), { once: true });
+  }
+  window.addEventListener("pagehide", () => cleanupPortal(true));
 
   void loadInitial(true);
 })();

@@ -23,7 +23,7 @@ const (
 		"application/vnd.oci.image.manifest.v1+json, " +
 		"application/vnd.docker.distribution.manifest.v2+json"
 
-	ociUserAgent          = "arcane-swarm-updates/0.2.2"
+	ociUserAgent          = "arcane-swarm-updates/0.2.3"
 	defaultRequestTimeout = 15 * time.Second
 	defaultWorkerCount    = 8
 	maxManifestBodyBytes  = 4 << 20 // 4 MiB safety cap for GET fallback

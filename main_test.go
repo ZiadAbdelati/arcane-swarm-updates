@@ -222,6 +222,13 @@ func TestArcaneCheckImagesPrimaryAndOCIFallback(t *testing.T) {
 					},
 				},
 			}, nil
+		case "check-image-update":
+			return map[string]any{
+				"success": true,
+				"data": map[string]any{
+					"error": "temporary timeout",
+				},
+			}, nil
 		default:
 			return nil, fmt.Errorf("unexpected op %s", req.Operation)
 		}
@@ -298,6 +305,102 @@ func TestArcaneCheckImages403FallsBackToOCIClient(t *testing.T) {
 	}
 	if len(resp.Services) != 1 || resp.Services[0].Status != statusUpToDate || resp.Services[0].Resolver != resolverOCI {
 		t.Fatalf("expected seamless fallback to oci on check-images 403, got %+v", resp.Services)
+	}
+}
+
+func TestScheduledBatchSingleCallAndSingleRefArcaneRetry(t *testing.T) {
+	const (
+		okDigest      = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		privateDigest = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	)
+
+	origFetcher := ociFetcher
+	defer func() { ociFetcher = origFetcher }()
+	ociCalled := false
+	ociFetcher = recordingFetcher{
+		onFetch: func(refs []ImageRef) { ociCalled = true },
+	}
+
+	// Build 40 unique services (exceeding old batch size 25) including a private GHCR image
+	// that transiently fails in check-images and must be retried via check-image-update.
+	svcs := make([]map[string]any, 0, 40)
+	for i := 0; i < 39; i++ {
+		svcs = append(svcs, map[string]any{
+			"id":              fmt.Sprintf("s-%02d", i),
+			"name":            fmt.Sprintf("stack_svc%02d", i),
+			"stackName":       "stack",
+			"image":           fmt.Sprintf("ghcr.io/org/app%02d:latest@%s", i, okDigest),
+			"mode":            "replicated",
+			"replicas":        1,
+			"runningReplicas": 1,
+		})
+	}
+	svcs = append(svcs, map[string]any{
+		"id":              "s-priv",
+		"name":            "services_homepage",
+		"stackName":       "services",
+		"image":           "ghcr.io/ziadabdelati/homepage-ha:latest@" + privateDigest,
+		"mode":            "replicated",
+		"replicas":        1,
+		"runningReplicas": 1,
+	})
+
+	batchCalls := 0
+	singleRetryRefs := []string{}
+	mockCall := func(req plugin.Request) (any, error) {
+		switch req.Operation {
+		case "storage.get", "storage.set":
+			return nil, nil
+		case "get-swarm-status":
+			return map[string]any{"success": true, "data": map[string]any{"enabled": true, "clusterId": "c1"}}, nil
+		case "list-swarm-services":
+			return map[string]any{"success": true, "data": svcs, "pagination": map[string]any{"hasNextPage": false, "totalItems": 40}}, nil
+		case "check-images":
+			batchCalls++
+			refs := req.Body.(map[string]any)["imageRefs"].([]string)
+			data := make(map[string]any, len(refs))
+			for _, r := range refs {
+				if r == "ghcr.io/ziadabdelati/homepage-ha:latest" {
+					data[r] = map[string]any{"error": "toomanyrequests: retry-after: 343µs"}
+				} else {
+					data[r] = map[string]any{"updateType": "not_pulled", "latestDigest": okDigest}
+				}
+			}
+			return map[string]any{"success": true, "data": data}, nil
+		case "check-image-update":
+			q := req.Query["imageRef"]
+			singleRetryRefs = append(singleRetryRefs, q)
+			return map[string]any{
+				"success": true,
+				"data": map[string]any{
+					"updateType":     "not_pulled",
+					"latestDigest":   privateDigest,
+					"usedCredential": true,
+					"authUsername":   "ZiadAbdelati",
+				},
+			}, nil
+		default:
+			return nil, fmt.Errorf("unexpected op %s", req.Operation)
+		}
+	}
+
+	resp, err := runCheck(context.Background(), mockCall, nil, nil, nodeDigestMap{})
+	if err != nil {
+		t.Fatalf("runCheck failed: %v", err)
+	}
+	if batchCalls != 1 {
+		t.Fatalf("expected 40 images to be sent in 1 check-images batch call, got %d", batchCalls)
+	}
+	if !slices.Equal(singleRetryRefs, []string{"ghcr.io/ziadabdelati/homepage-ha:latest"}) {
+		t.Fatalf("expected single Arcane retry for private image, got %v", singleRetryRefs)
+	}
+	if ociCalled {
+		t.Fatalf("expected zero anonymous oci.go fallback calls when Arcane single-ref retry succeeds")
+	}
+	for _, s := range resp.Services {
+		if s.ID == "s-priv" && (s.Status != statusUpToDate || s.Resolver != resolverArcane || s.AuthUsername != "ZiadAbdelati") {
+			t.Fatalf("private service not resolved via Arcane retry: %+v", s)
+		}
 	}
 }
 
@@ -801,7 +904,7 @@ func TestManifestAndStrictYAMLValidation(t *testing.T) {
 	if err := json.Unmarshal(out, &m); err != nil {
 		t.Fatalf("decode manifest JSON: %v", err)
 	}
-	if m.ID != pluginID || m.Name != pluginName || m.Version != "0.2.2" || m.APIVersion != 1 || m.Backend != "native" {
+	if m.ID != pluginID || m.Name != pluginName || m.Version != "0.2.3" || m.APIVersion != 1 || m.Backend != "native" {
 		t.Fatalf("unexpected manifest identity: %+v", m)
 	}
 	if m.Hooks["ui.sidebar"] != pluginName || m.Hooks["ui.dashboard.widget"] != pluginName {

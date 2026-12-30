@@ -18,12 +18,12 @@ import (
 const (
 	pluginID      = "swarm-updates"
 	pluginName    = "Swarm Updates"
-	pluginVersion = "0.2.2"
+	pluginVersion = "0.2.3"
 
-	defaultScheduleCron  = "0 */6 * * *"
+	defaultScheduleCron  = "17 */6 * * *"
 	defaultPageLimit     = 100
 	maxPages             = 100
-	arcaneCheckBatchSize = 25
+	arcaneCheckBatchSize = 200
 
 	storageKeyScanCache = "scan-cache"
 	storageKeyRegCreds  = "registry-creds"
@@ -618,14 +618,39 @@ func resolveRemoteDigests(
 		}
 	}
 
-	// 1. Primary path: Arcane's built-in check-images?action=batch (uses Arcane's saved Container Registries!).
+	// 1. Primary path: Arcane's built-in check-images?action=batch in a SINGLE call
+	// (uses Arcane's saved Container Registries! Must stay single-call for normal clusters because
+	// inside Arcane's scheduled hook context, flow.Engine binds one deterministic workflow instanceID
+	// per scheduled run, so a 2nd batch call would replay the 1st batch's output).
 	arcaneErrors := make(map[string]arcaneImageUpdateEntry)
 	if len(arcaneCandidates) > 0 {
 		batchResults, err := checkImagesViaArcane(call, arcaneCandidates)
 		if err != nil {
-			// Permission denied, unsupported, or transient error -> fall back to OCI client for all candidates.
-			ociFallback = append(ociFallback, arcaneCandidates...)
+			// If permission is denied, fall back directly to oci.go; otherwise retry individually via
+			// check-image-update (which bypasses flow.Engine's per-run workflow ID and still uses
+			// Arcane's saved Container Registries!).
+			if isPermissionDeniedError(err) {
+				ociFallback = append(ociFallback, arcaneCandidates...)
+			} else {
+				for _, ref := range arcaneCandidates {
+					if single, singleErr := checkSingleImageViaArcane(call, ref); singleErr == nil && single.LatestDigest != "" && single.Error == "" {
+						entries[ref.CanonicalTag] = cachedTagEntry{
+							LatestDigest:   strings.ToLower(strings.TrimSpace(single.LatestDigest)),
+							LatestVersion:  strings.TrimSpace(single.LatestVersion),
+							Resolver:       resolverArcane,
+							AuthUsername:   strings.TrimSpace(single.AuthUsername),
+							UsedCredential: single.UsedCredential,
+							CheckedAt:      checkedAt,
+						}
+						continue
+					} else if singleErr == nil && single.Error != "" {
+						arcaneErrors[ref.CanonicalTag] = single
+					}
+					ociFallback = append(ociFallback, ref)
+				}
+			}
 		} else {
+			var retrySingle []ImageRef
 			for _, ref := range arcaneCandidates {
 				entry, ok := batchResults[ref.CanonicalTag]
 				if ok && entry.LatestDigest != "" && entry.Error == "" {
@@ -641,6 +666,26 @@ func resolveRemoteDigests(
 				}
 				if ok {
 					arcaneErrors[ref.CanonicalTag] = entry
+				}
+				retrySingle = append(retrySingle, ref)
+			}
+
+			// 1b. Retry any missing or transiently failed refs via check-image-update so private
+			// registry images still get Arcane's saved Container Registry credentials before we
+			// ever fall back to anonymous oci.go.
+			for _, ref := range retrySingle {
+				if single, singleErr := checkSingleImageViaArcane(call, ref); singleErr == nil && single.LatestDigest != "" && single.Error == "" {
+					entries[ref.CanonicalTag] = cachedTagEntry{
+						LatestDigest:   strings.ToLower(strings.TrimSpace(single.LatestDigest)),
+						LatestVersion:  strings.TrimSpace(single.LatestVersion),
+						Resolver:       resolverArcane,
+						AuthUsername:   strings.TrimSpace(single.AuthUsername),
+						UsedCredential: single.UsedCredential,
+						CheckedAt:      checkedAt,
+					}
+					continue
+				} else if singleErr == nil && single.Error != "" {
+					arcaneErrors[ref.CanonicalTag] = single
 				}
 				ociFallback = append(ociFallback, ref)
 			}
@@ -740,6 +785,37 @@ func checkImagesViaArcane(call apiCaller, refs []ImageRef) (map[string]arcaneIma
 		}
 	}
 	return out, nil
+}
+
+// checkSingleImageViaArcane calls Arcane's `check-image-update`
+// (`GET /agents/{id}/images/updates/check?imageRef=<tagOnly>`), which resolves a single tag-only
+// ref directly via Arcane's saved Container Registries without going through flow.Engine's
+// per-scheduled-run workflow instance ID.
+func checkSingleImageViaArcane(call apiCaller, ref ImageRef) (arcaneImageUpdateEntry, error) {
+	queryRef := ref.DisplayName
+	if queryRef == "" {
+		queryRef = ref.CanonicalTag
+	}
+	raw, err := call(plugin.Request{
+		Operation: "check-image-update",
+		Query:     map[string]string{"imageRef": queryRef},
+	})
+	if err != nil {
+		return arcaneImageUpdateEntry{}, err
+	}
+	var resp apiResponsePayload[arcaneImageUpdateEntry]
+	if err := remarshal(raw, &resp); err != nil {
+		return arcaneImageUpdateEntry{}, fmt.Errorf("decode check-image-update response: %w", err)
+	}
+	return resp.Data, nil
+}
+
+func isPermissionDeniedError(err error) bool {
+	if err == nil {
+		return false
+	}
+	lower := strings.ToLower(err.Error())
+	return strings.Contains(lower, "http 403") || strings.Contains(lower, "forbidden") || strings.Contains(lower, "permission")
 }
 
 func isAuthErrorText(msg string) bool {

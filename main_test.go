@@ -801,7 +801,7 @@ func TestManifestAndStrictYAMLValidation(t *testing.T) {
 	if err := json.Unmarshal(out, &m); err != nil {
 		t.Fatalf("decode manifest JSON: %v", err)
 	}
-	if m.ID != pluginID || m.Name != pluginName || m.Version != "0.2.0" || m.APIVersion != 1 || m.Backend != "native" {
+	if m.ID != pluginID || m.Name != pluginName || m.Version != "0.2.1" || m.APIVersion != 1 || m.Backend != "native" {
 		t.Fatalf("unexpected manifest identity: %+v", m)
 	}
 	if m.Hooks["ui.sidebar"] != pluginName || m.Hooks["ui.dashboard.widget"] != pluginName {

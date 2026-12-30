@@ -18,7 +18,7 @@ import (
 const (
 	pluginID      = "swarm-updates"
 	pluginName    = "Swarm Updates"
-	pluginVersion = "0.2.0"
+	pluginVersion = "0.2.1"
 
 	defaultScheduleCron  = "0 */6 * * *"
 	defaultPageLimit     = 100

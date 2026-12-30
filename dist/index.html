@@ -556,59 +556,77 @@
     max-width: 440px;
   }
 
-  /* Modals */
-  .su-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(2px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-    z-index: 60;
-  }
-
-  .su-modal {
+  /* Inline Settings & Confirmation views (in-flow so Arcane's auto-height iframe stays stable) */
+  .su-settings-view {
     width: 100%;
-    max-width: 580px;
-    max-height: 88vh;
-    overflow-y: auto;
-    background: var(--card, var(--background));
-    border: 1px solid var(--border);
-    border-radius: var(--radius, 0.5rem);
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+    max-width: 720px;
     display: flex;
     flex-direction: column;
+    gap: 1rem;
+    padding: 0.25rem 0 0.5rem;
   }
 
-  .su-modal-header {
+  .su-settings-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--border);
+    gap: 0.75rem;
   }
 
-  .su-modal-title {
+  .su-settings-title {
     margin: 0;
     font-size: 0.9375rem;
     font-weight: 600;
+    color: var(--foreground, var(--card-foreground));
   }
 
-  .su-modal-body {
+  .su-settings-card {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 0.5rem);
     padding: 1rem;
     display: flex;
     flex-direction: column;
     gap: 0.85rem;
   }
 
-  .su-modal-footer {
-    padding: 0.75rem 1rem;
-    border-top: 1px solid var(--border);
+  .su-confirm-banner {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius, 0.5rem);
+    border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 42%, transparent);
+    background: color-mix(in srgb, var(--warning, #f59e0b) 10%, var(--background));
+  }
+
+  .su-confirm-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    max-width: 680px;
+  }
+
+  .su-confirm-title {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--foreground, var(--card-foreground));
+  }
+
+  .su-confirm-desc {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--muted-foreground);
+  }
+
+  .su-confirm-actions {
+    display: flex;
+    align-items: center;
     gap: 0.5rem;
+    flex-shrink: 0;
   }
 
   .su-form-grid {
@@ -664,15 +682,14 @@
   }
 
   .su-toast {
-    position: fixed;
-    bottom: 1rem;
-    right: 1rem;
-    z-index: 80;
-    padding: 0.5rem 0.85rem;
-    border-radius: var(--radius, 0.5rem);
-    background: var(--card, var(--background));
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    padding: 0.4rem 0.75rem;
+    border-radius: calc(var(--radius, 0.5rem) - 2px);
+    background: color-mix(in srgb, var(--muted) 75%, var(--background));
     border: 1px solid var(--border);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    color: var(--foreground, var(--card-foreground));
     font-size: 0.8rem;
   }
 
@@ -1242,133 +1259,127 @@
     `;
   }
 
-  function renderSettingsModal() {
-    if (!state.settingsOpen) return "";
+  function renderSettingsView() {
     const settings = state.snapshot?.settings || { registries: [], ignoredServices: [] };
     const regs = settings.registries || [];
     const ignored = settings.ignoredServices || [];
     const f = state.credForm;
 
     return `
-      <div class="su-modal-backdrop" id="su-settings-backdrop">
-        <div class="su-modal" role="dialog" aria-modal="true" aria-label="Swarm Updates Settings">
-          <div class="su-modal-header">
-            <h3 class="su-modal-title">Swarm Updates Settings</h3>
-            <button type="button" id="su-settings-close" class="su-btn su-btn-sm">Close</button>
-          </div>
-          <div class="su-modal-body">
-            <div class="su-tabs" style="border-bottom:1px solid var(--border)">
-              <button type="button" class="su-tab ${state.settingsTab === "registries" ? "active" : ""}" data-settings-tab="registries">
-                Registry Overrides <span class="su-tab-count">${regs.length}</span>
-              </button>
-              <button type="button" class="su-tab ${state.settingsTab === "ignored" ? "active" : ""}" data-settings-tab="ignored">
-                Ignored Services <span class="su-tab-count">${ignored.length}</span>
-              </button>
-            </div>
-
-            ${state.settingsError ? `<div class="su-notice is-error">${esc(state.settingsError)}</div>` : ""}
-
-            ${
-              state.settingsTab === "registries"
-                ? `
-                  <div class="su-subnote" style="line-height:1.45">
-                    Swarm Updates automatically uses all logins configured in Arcane's <strong>Settings → Container Registries</strong>.
-                    Add credentials here only if you want a plugin-specific override or plain HTTP access for a self-hosted registry.
-                  </div>
-
-                  ${
-                    regs.length > 0
-                      ? regs.map((r) => `
-                        <div class="su-cred-row">
-                          <div>
-                            <div style="font-family:var(--font-mono);font-size:0.8rem;font-weight:500">
-                              ${esc(r.host)}
-                              ${r.insecure ? `<span class="su-subtle-tag">HTTP</span>` : ""}
-                              ${r.source === "config" ? `<span class="su-subtle-tag">plugins.yaml</span>` : ""}
-                            </div>
-                            <div class="su-subnote">User: ${esc(r.username || "—")} · Token: ${r.hasToken ? "•••••••• (saved)" : "not set"}</div>
-                          </div>
-                          <div class="su-row-actions">
-                            <button type="button" class="su-btn su-btn-sm" data-edit-reg="${esc(r.host)}">Edit</button>
-                            ${r.source !== "config" ? `<button type="button" class="su-btn su-btn-sm su-btn-danger" data-del-reg="${esc(r.host)}" ${state.settingsSaving ? "disabled" : ""}>Remove</button>` : ""}
-                          </div>
-                        </div>
-                      `).join("")
-                      : `<div class="su-subnote">No custom overrides configured (using Arcane's saved Container Registries).</div>`
-                  }
-
-                  <form id="su-cred-form" style="border-top:1px solid var(--border);padding-top:0.8rem;display:flex;flex-direction:column;gap:0.65rem">
-                    <div style="font-size:0.8125rem;font-weight:550">${f.editing ? `Edit ${esc(f.host)}` : "Add Registry Override"}</div>
-                    <div class="su-presets">
-                      <button type="button" class="su-preset-btn" data-preset-host="ghcr.io">ghcr.io</button>
-                      <button type="button" class="su-preset-btn" data-preset-host="registry-1.docker.io">docker.io</button>
-                      <button type="button" class="su-preset-btn" data-preset-host="lscr.io">lscr.io</button>
-                      <button type="button" class="su-preset-btn" data-preset-host="quay.io">quay.io</button>
-                    </div>
-                    <div class="su-form-grid">
-                      <div class="su-field is-full">
-                        <label for="su-cred-host">Registry Host</label>
-                        <input id="su-cred-host" type="text" placeholder="ghcr.io or registry.example.com" value="${esc(f.host)}" required />
-                      </div>
-                      <div class="su-field">
-                        <label for="su-cred-user">Username</label>
-                        <input id="su-cred-user" type="text" placeholder="username" value="${esc(f.username)}" autocomplete="off" />
-                      </div>
-                      <div class="su-field">
-                        <label for="su-cred-token">Token / Password</label>
-                        <input id="su-cred-token" type="password" placeholder="${f.editing ? "Leave blank to keep existing" : "PAT or token"}" value="${esc(f.token)}" autocomplete="new-password" />
-                      </div>
-                    </div>
-                    <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.78rem;color:var(--muted-foreground);cursor:pointer">
-                      <input id="su-cred-insecure" type="checkbox" ${f.insecure ? "checked" : ""} />
-                      <span>Use plain HTTP (self-hosted insecure registry)</span>
-                    </label>
-                    <div style="display:flex;gap:0.5rem;justify-content:flex-end">
-                      ${f.editing ? `<button type="button" id="su-cred-cancel" class="su-btn su-btn-sm">Cancel</button>` : ""}
-                      <button type="submit" class="su-btn su-btn-sm su-btn-accent" ${state.settingsSaving ? "disabled" : ""}>
-                        ${state.settingsSaving ? "Saving…" : "Save Override"}
-                      </button>
-                    </div>
-                  </form>
-                `
-                : `
-                  <div class="su-subnote" style="line-height:1.45">
-                    Ignored services are excluded from Updates Available and Update All. You can still inspect or force-update them manually.
-                  </div>
-                  ${
-                    ignored.length === 0
-                      ? `<div class="su-subnote">No ignored services.</div>`
-                      : ignored.map((name) => `
-                        <div class="su-cred-row">
-                          <span style="font-family:var(--font-mono);font-size:0.8rem">${esc(name)}</span>
-                          <button type="button" class="su-btn su-btn-sm" data-unignore-name="${esc(name)}" ${state.settingsSaving ? "disabled" : ""}>Restore</button>
-                        </div>
-                      `).join("")
-                  }
-                `
-            }
-          </div>
+      <section class="su-settings-view" aria-label="Swarm Updates Settings">
+        <div class="su-settings-header">
+          <h3 class="su-settings-title">Swarm Updates Settings</h3>
+          <button type="button" id="su-settings-close" class="su-btn su-btn-sm">Back to Services</button>
         </div>
-      </div>
+
+        <div class="su-settings-card">
+          <div class="su-tabs" style="border-bottom:1px solid var(--border)">
+            <button type="button" class="su-tab ${state.settingsTab === "registries" ? "active" : ""}" data-settings-tab="registries">
+              Registry Overrides <span class="su-tab-count">${regs.length}</span>
+            </button>
+            <button type="button" class="su-tab ${state.settingsTab === "ignored" ? "active" : ""}" data-settings-tab="ignored">
+              Ignored Services <span class="su-tab-count">${ignored.length}</span>
+            </button>
+          </div>
+
+          ${state.settingsError ? `<div class="su-notice is-error">${esc(state.settingsError)}</div>` : ""}
+
+          ${
+            state.settingsTab === "registries"
+              ? `
+                <div class="su-subnote" style="line-height:1.45">
+                  Swarm Updates automatically uses all logins configured in Arcane's <strong>Settings → Container Registries</strong>.
+                  Add credentials here only if you want a plugin-specific override or plain HTTP access for a self-hosted registry.
+                </div>
+
+                ${
+                  regs.length > 0
+                    ? regs.map((r) => `
+                      <div class="su-cred-row">
+                        <div>
+                          <div style="font-family:var(--font-mono);font-size:0.8rem;font-weight:500">
+                            ${esc(r.host)}
+                            ${r.insecure ? `<span class="su-subtle-tag">HTTP</span>` : ""}
+                            ${r.source === "config" ? `<span class="su-subtle-tag">plugins.yaml</span>` : ""}
+                          </div>
+                          <div class="su-subnote">User: ${esc(r.username || "—")} · Token: ${r.hasToken ? "•••••••• (saved)" : "not set"}</div>
+                        </div>
+                        <div class="su-row-actions">
+                          <button type="button" class="su-btn su-btn-sm" data-edit-reg="${esc(r.host)}">Edit</button>
+                          ${r.source !== "config" ? `<button type="button" class="su-btn su-btn-sm su-btn-danger" data-del-reg="${esc(r.host)}" ${state.settingsSaving ? "disabled" : ""}>Remove</button>` : ""}
+                        </div>
+                      </div>
+                    `).join("")
+                    : `<div class="su-subnote">No custom overrides configured (using Arcane's saved Container Registries).</div>`
+                }
+
+                <form id="su-cred-form" style="border-top:1px solid var(--border);padding-top:0.8rem;display:flex;flex-direction:column;gap:0.65rem">
+                  <div style="font-size:0.8125rem;font-weight:550">${f.editing ? `Edit ${esc(f.host)}` : "Add Registry Override"}</div>
+                  <div class="su-presets">
+                    <button type="button" class="su-preset-btn" data-preset-host="ghcr.io">ghcr.io</button>
+                    <button type="button" class="su-preset-btn" data-preset-host="registry-1.docker.io">docker.io</button>
+                    <button type="button" class="su-preset-btn" data-preset-host="lscr.io">lscr.io</button>
+                    <button type="button" class="su-preset-btn" data-preset-host="quay.io">quay.io</button>
+                  </div>
+                  <div class="su-form-grid">
+                    <div class="su-field is-full">
+                      <label for="su-cred-host">Registry Host</label>
+                      <input id="su-cred-host" type="text" placeholder="ghcr.io or registry.example.com" value="${esc(f.host)}" required />
+                    </div>
+                    <div class="su-field">
+                      <label for="su-cred-user">Username</label>
+                      <input id="su-cred-user" type="text" placeholder="username" value="${esc(f.username)}" autocomplete="off" />
+                    </div>
+                    <div class="su-field">
+                      <label for="su-cred-token">Token / Password</label>
+                      <input id="su-cred-token" type="password" placeholder="${f.editing ? "Leave blank to keep existing" : "PAT or token"}" value="${esc(f.token)}" autocomplete="new-password" />
+                    </div>
+                  </div>
+                  <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.78rem;color:var(--muted-foreground);cursor:pointer">
+                    <input id="su-cred-insecure" type="checkbox" ${f.insecure ? "checked" : ""} />
+                    <span>Use plain HTTP (self-hosted insecure registry)</span>
+                  </label>
+                  <div style="display:flex;gap:0.5rem;justify-content:flex-end">
+                    ${f.editing ? `<button type="button" id="su-cred-cancel" class="su-btn su-btn-sm">Cancel</button>` : ""}
+                    <button type="submit" class="su-btn su-btn-sm su-btn-accent" ${state.settingsSaving ? "disabled" : ""}>
+                      ${state.settingsSaving ? "Saving…" : "Save Override"}
+                    </button>
+                  </div>
+                </form>
+              `
+              : `
+                <div class="su-subnote" style="line-height:1.45">
+                  Ignored services are excluded from Updates Available and Update All. You can still inspect or force-update them manually.
+                </div>
+                ${
+                  ignored.length === 0
+                    ? `<div class="su-subnote">No ignored services.</div>`
+                    : ignored.map((name) => `
+                      <div class="su-cred-row">
+                        <span style="font-family:var(--font-mono);font-size:0.8rem">${esc(name)}</span>
+                        <button type="button" class="su-btn su-btn-sm" data-unignore-name="${esc(name)}" ${state.settingsSaving ? "disabled" : ""}>Restore</button>
+                      </div>
+                    `).join("")
+                }
+              `
+          }
+        </div>
+      </section>
     `;
   }
 
-  function renderConfirmModal() {
+  function renderConfirmBanner() {
     if (!state.confirmModal) return "";
     const m = state.confirmModal;
     return `
-      <div class="su-modal-backdrop" id="su-confirm-backdrop">
-        <div class="su-modal" style="max-width:460px" role="dialog" aria-modal="true">
-          <div class="su-modal-header">
-            <h3 class="su-modal-title">${esc(m.title)}</h3>
-          </div>
-          <div class="su-modal-body">
-            <p style="margin:0;font-size:0.84rem;line-height:1.5;color:var(--muted-foreground)">${esc(m.message)}</p>
-          </div>
-          <div class="su-modal-footer">
-            <button type="button" id="su-confirm-cancel" class="su-btn su-btn-sm">Cancel</button>
-            <button type="button" id="su-confirm-proceed" class="su-btn su-btn-sm su-btn-accent">Update</button>
-          </div>
+      <div class="su-confirm-banner" role="alertdialog" aria-label="${esc(m.title)}">
+        <div class="su-confirm-copy">
+          <div class="su-confirm-title">${esc(m.title)}</div>
+          <p class="su-confirm-desc">${esc(m.message)}</p>
+        </div>
+        <div class="su-confirm-actions">
+          <button type="button" id="su-confirm-cancel" class="su-btn su-btn-sm">Cancel</button>
+          <button type="button" id="su-confirm-proceed" class="su-btn su-btn-sm su-btn-accent">Update</button>
         </div>
       </div>
     `;
@@ -1418,24 +1429,24 @@
     let html = `
       <header class="su-header">
         <nav class="su-tabs" role="tablist" aria-label="Swarm update views">
-          <button type="button" class="su-tab ${state.filterTab === "updates" ? "active" : ""}" data-tab="updates" role="tab">
+          <button type="button" class="su-tab ${!state.settingsOpen && state.filterTab === "updates" ? "active" : ""}" data-tab="updates" role="tab">
             ${ICONS.update}
             <span>Updates Available</span>
             ${(summary.updatesAvailable ?? 0) > 0 ? `<span class="su-tab-count is-primary">${summary.updatesAvailable}</span>` : ""}
           </button>
-          <button type="button" class="su-tab ${state.filterTab === "all" ? "active" : ""}" data-tab="all" role="tab">
+          <button type="button" class="su-tab ${!state.settingsOpen && state.filterTab === "all" ? "active" : ""}" data-tab="all" role="tab">
             ${ICONS.layers}
             <span>All Services</span>
             ${(summary.totalServices ?? 0) > 0 ? `<span class="su-tab-count">${summary.totalServices}</span>` : ""}
           </button>
-          <button type="button" class="su-tab ${state.filterTab === "attention" ? "active" : ""}" data-tab="attention" role="tab">
+          <button type="button" class="su-tab ${!state.settingsOpen && state.filterTab === "attention" ? "active" : ""}" data-tab="attention" role="tab">
             ${ICONS.alert}
             <span>Attention</span>
             ${(summary.needsAttention ?? 0) > 0 ? `<span class="su-tab-count is-warn">${summary.needsAttention}</span>` : ""}
           </button>
           ${
             (summary.ignored ?? 0) > 0
-              ? `<button type="button" class="su-tab ${state.filterTab === "ignored" ? "active" : ""}" data-tab="ignored" role="tab">
+              ? `<button type="button" class="su-tab ${!state.settingsOpen && state.filterTab === "ignored" ? "active" : ""}" data-tab="ignored" role="tab">
                    ${ICONS.eyeOff}
                    <span>Ignored</span>
                    <span class="su-tab-count">${summary.ignored}</span>
@@ -1453,13 +1464,19 @@
           <button type="button" id="su-refresh-btn" class="su-btn su-btn-icon" title="Reload cached status" aria-label="Reload" ${state.loading || state.checking ? "disabled" : ""}>
             ${ICONS.refresh(state.loading)}
           </button>
-          <button type="button" id="su-settings-btn" class="su-btn su-btn-icon" title="Settings" aria-label="Settings" ${!cluster ? "disabled" : ""}>
+          <button type="button" id="su-settings-btn" class="su-btn su-btn-icon ${state.settingsOpen ? "su-btn-accent" : ""}" title="Settings" aria-label="Settings" aria-pressed="${state.settingsOpen ? "true" : "false"}" ${!cluster ? "disabled" : ""}>
             ${ICONS.gear}
             ${settingsCount > 0 ? `<span class="su-dot-indicator"></span>` : ""}
           </button>
         </div>
       </header>
     `;
+
+    if (state.toast) {
+      html += `<div class="su-toast" role="status">${esc(state.toast)}</div>`;
+    }
+
+    html += renderConfirmBanner();
 
     if (state.error) {
       html += `
@@ -1497,6 +1514,13 @@
           <p class="su-empty-desc">Ensure Swarm mode is enabled on a visible manager environment and this plugin has Swarm permissions.</p>
         </div>
       `;
+      root.innerHTML = html;
+      bindEvents();
+      return;
+    }
+
+    if (state.settingsOpen) {
+      html += renderSettingsView();
       root.innerHTML = html;
       bindEvents();
       return;
@@ -1685,12 +1709,6 @@
       `;
     }
 
-    html += renderSettingsModal();
-    html += renderConfirmModal();
-    if (state.toast) {
-      html += `<div class="su-toast" role="status">${esc(state.toast)}</div>`;
-    }
-
     root.innerHTML = html;
     bindEvents();
 
@@ -1714,20 +1732,16 @@
     });
 
     document.getElementById("su-settings-btn")?.addEventListener("click", () => {
-      state.settingsOpen = true;
+      state.settingsOpen = !state.settingsOpen;
       state.settingsError = "";
-      state.credForm = { host: "", username: "", token: "", insecure: false, editing: false };
+      if (state.settingsOpen) {
+        state.credForm = { host: "", username: "", token: "", insecure: false, editing: false };
+      }
       render();
     });
     document.getElementById("su-settings-close")?.addEventListener("click", () => {
       state.settingsOpen = false;
       render();
-    });
-    document.getElementById("su-settings-backdrop")?.addEventListener("click", (e) => {
-      if (e.target.id === "su-settings-backdrop") {
-        state.settingsOpen = false;
-        render();
-      }
     });
 
     document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
@@ -1800,6 +1814,7 @@
 
     document.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        state.settingsOpen = false;
         state.filterTab = btn.getAttribute("data-tab") || "updates";
         render();
       });
@@ -1902,12 +1917,6 @@
     document.getElementById("su-confirm-cancel")?.addEventListener("click", () => {
       state.confirmModal = null;
       render();
-    });
-    document.getElementById("su-confirm-backdrop")?.addEventListener("click", (e) => {
-      if (e.target.id === "su-confirm-backdrop") {
-        state.confirmModal = null;
-        render();
-      }
     });
     document.getElementById("su-confirm-proceed")?.addEventListener("click", () => {
       const ids = state.confirmModal?.serviceIds || [];

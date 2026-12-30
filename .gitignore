@@ -1,0 +1,4 @@
+*.zip
+index.json
+bin/
+.DS_Store

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -140,6 +141,166 @@ func TestParseImageRefNormalization(t *testing.T) {
 	}
 }
 
+func TestArcaneCheckImagesPrimaryAndOCIFallback(t *testing.T) {
+	const (
+		ghOldDigest      = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+		ghNewDigest      = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+		overrideDigest   = "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+		fallbackDigest   = "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+	)
+
+	var ociCalledRefs []string
+	origFetcher := ociFetcher
+	defer func() { ociFetcher = origFetcher }()
+	ociFetcher = recordingFetcher{
+		onFetch: func(refs []ImageRef) {
+			for _, r := range refs {
+				ociCalledRefs = append(ociCalledRefs, r.CanonicalTag)
+			}
+		},
+		results: map[string]DigestResult{
+			"custom.local:5000/org/override:v1": {Digest: overrideDigest},
+			"quay.io/org/fallback:latest":       {Digest: fallbackDigest},
+		},
+	}
+
+	var receivedBatchRefs []string
+	kv := map[string]any{
+		storageKeyRegCreds: storedCredsDoc{
+			Registries: map[string]RegistryCredential{
+				"custom.local:5000": {Host: "custom.local:5000", Username: "bot", Token: "tok", Insecure: true},
+			},
+		},
+	}
+
+	mockCall := func(req plugin.Request) (any, error) {
+		switch req.Operation {
+		case "storage.get":
+			return kv[req.Path["key"]], nil
+		case "storage.set":
+			kv[req.Path["key"]] = req.Body
+			return nil, nil
+		case "get-swarm-status":
+			return map[string]any{"success": true, "data": map[string]any{"enabled": true, "clusterId": "c1"}}, nil
+		case "list-swarm-services":
+			return map[string]any{
+				"success": true,
+				"data": []map[string]any{
+					// Private GHCR image resolved via Arcane's saved Container Registries even with UpdateType="not_pulled"!
+					{"id": "s-gh", "name": "apps_omnisearch", "stackName": "apps", "image": "ghcr.io/ziadabdelati/omnisearch:latest@" + ghOldDigest, "mode": "replicated", "replicas": 1, "runningReplicas": 1},
+					// Explicit override registry host -> bypasses check-images and uses oci.go with override credential
+					{"id": "s-ov", "name": "apps_override", "stackName": "apps", "image": "custom.local:5000/org/override:v1@" + overrideDigest, "mode": "replicated", "replicas": 1, "runningReplicas": 1},
+					// Arcane check-images returns an error for this one -> seamlessly falls back to oci.go
+					{"id": "s-fb", "name": "apps_fallback", "stackName": "apps", "image": "quay.io/org/fallback:latest@" + fallbackDigest, "mode": "replicated", "replicas": 1, "runningReplicas": 1},
+				},
+				"pagination": map[string]any{"hasNextPage": false, "totalItems": 3},
+			}, nil
+		case "check-images":
+			if req.Query["action"] != "batch" {
+				t.Fatalf("expected action=batch, got %q", req.Query["action"])
+			}
+			bodyMap := req.Body.(map[string]any)
+			receivedBatchRefs = bodyMap["imageRefs"].([]string)
+			for _, ref := range receivedBatchRefs {
+				if strings.Contains(ref, "@sha256:") {
+					t.Fatalf("check-images MUST receive tag-only ref without @sha256:, got %q", ref)
+				}
+			}
+			return map[string]any{
+				"success": true,
+				"data": map[string]any{
+					"ghcr.io/ziadabdelati/omnisearch:latest": map[string]any{
+						"updateType":     "not_pulled",
+						"latestDigest":   ghNewDigest,
+						"usedCredential": true,
+						"authMethod":     "credential",
+						"authUsername":   "ZiadAbdelati",
+						"authRegistry":   "ghcr.io",
+					},
+					"quay.io/org/fallback:latest": map[string]any{
+						"error": "temporary timeout",
+					},
+				},
+			}, nil
+		default:
+			return nil, fmt.Errorf("unexpected op %s", req.Operation)
+		}
+	}
+
+	resp, err := runCheck(context.Background(), mockCall, nil, nil, nodeDigestMap{})
+	if err != nil {
+		t.Fatalf("runCheck failed: %v", err)
+	}
+
+	// Verify check-images received ONLY non-override refs (tag-only, no @sha256:).
+	slices.Sort(receivedBatchRefs)
+	wantBatch := []string{"ghcr.io/ziadabdelati/omnisearch:latest", "quay.io/org/fallback:latest"}
+	if !slices.Equal(receivedBatchRefs, wantBatch) {
+		t.Fatalf("check-images refs = %v, want %v", receivedBatchRefs, wantBatch)
+	}
+
+	// Verify oci.go was called ONLY for the override host + the single failed Arcane entry (NOT for GHCR!).
+	slices.Sort(ociCalledRefs)
+	wantOCI := []string{"custom.local:5000/org/override:v1", "quay.io/org/fallback:latest"}
+	if !slices.Equal(ociCalledRefs, wantOCI) {
+		t.Fatalf("oci fallback refs = %v, want %v", ociCalledRefs, wantOCI)
+	}
+
+	byID := map[string]serviceUpdateItem{}
+	for _, s := range resp.Services {
+		byID[s.ID] = s
+	}
+
+	if s := byID["s-gh"]; s.Status != statusUpdateAvailable || s.LatestDigest != ghNewDigest || s.Resolver != resolverArcane || s.AuthUsername != "ZiadAbdelati" || !s.UsedCredential {
+		t.Fatalf("s-gh = %+v, want update_available via arcane credential", s)
+	}
+	if s := byID["s-ov"]; s.Status != statusUpToDate || s.Resolver != resolverOCI {
+		t.Fatalf("s-ov = %+v, want up_to_date via oci override", s)
+	}
+	if s := byID["s-fb"]; s.Status != statusUpToDate || s.Resolver != resolverOCI {
+		t.Fatalf("s-fb = %+v, want up_to_date via oci fallback", s)
+	}
+}
+
+func TestArcaneCheckImages403FallsBackToOCIClient(t *testing.T) {
+	const digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+	origFetcher := ociFetcher
+	defer func() { ociFetcher = origFetcher }()
+	ociFetcher = fakeFetcher{
+		results: map[string]DigestResult{
+			"registry-1.docker.io/library/nginx:latest": {Digest: digest},
+		},
+	}
+
+	mockCall := func(req plugin.Request) (any, error) {
+		switch req.Operation {
+		case "storage.get", "storage.set":
+			return nil, nil
+		case "get-swarm-status":
+			return map[string]any{"success": true, "data": map[string]any{"enabled": true, "clusterId": "c1"}}, nil
+		case "list-swarm-services":
+			return map[string]any{
+				"success":    true,
+				"data":       []map[string]any{{"id": "s1", "name": "web", "image": "nginx:latest@" + digest, "mode": "replicated", "replicas": 1, "runningReplicas": 1}},
+				"pagination": map[string]any{"hasNextPage": false, "totalItems": 1},
+			}, nil
+		case "check-images":
+			return nil, errors.New("check-images: HTTP 403")
+		default:
+			return nil, fmt.Errorf("unexpected op %s", req.Operation)
+		}
+	}
+
+	resp, err := runCheck(context.Background(), mockCall, nil, nil, nodeDigestMap{})
+	if err != nil {
+		t.Fatalf("runCheck failed: %v", err)
+	}
+	if len(resp.Services) != 1 || resp.Services[0].Status != statusUpToDate || resp.Services[0].Resolver != resolverOCI {
+		t.Fatalf("expected seamless fallback to oci on check-images 403, got %+v", resp.Services)
+	}
+}
+
 func TestOCIClientBearerAnonymousAndAuthenticated(t *testing.T) {
 	const (
 		publicDigest  = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -204,7 +365,6 @@ func TestOCIClientBearerAnonymousAndAuthenticated(t *testing.T) {
 
 	client := &OCIClient{HTTPClient: srv.Client(), SchemeOverride: "http", RequestTimeout: 5 * time.Second}
 
-	// 1. Anonymous Bearer exchange
 	pubRef, err := ParseImageRef(host + "/public/app:latest")
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +377,6 @@ func TestOCIClientBearerAnonymousAndAuthenticated(t *testing.T) {
 		t.Fatalf("got digest %q, want %q", res.Digest, publicDigest)
 	}
 
-	// 2. Private repo without credentials -> ErrAuthRequired
 	privRef, err := ParseImageRef(host + "/private/app:v1")
 	if err != nil {
 		t.Fatal(err)
@@ -227,7 +386,6 @@ func TestOCIClientBearerAnonymousAndAuthenticated(t *testing.T) {
 		t.Fatalf("expected AuthError without creds, got res=%+v err=%v", res, err)
 	}
 
-	// 3. Private repo with credentials -> succeeds
 	res, err = client.FetchDigest(context.Background(), privRef, &RegistryCredential{
 		Host:     host,
 		Username: validUser,
@@ -265,7 +423,7 @@ func TestOCIClientHEADToGETFallbackAndDeduplication(t *testing.T) {
 		case "/v2/team/noheader/manifests/latest":
 			noHeaderHits.Add(1)
 			if r.Method == http.MethodHead {
-				w.WriteHeader(http.StatusOK) // 200 without Docker-Content-Digest -> fallback to GET
+				w.WriteHeader(http.StatusOK)
 				return
 			}
 			w.Header().Set("Content-Type", "application/vnd.oci.image.index.v1+json")
@@ -294,7 +452,6 @@ func TestOCIClientHEADToGETFallbackAndDeduplication(t *testing.T) {
 	if batch[ref1.CanonicalTag].Digest != headerDigest {
 		t.Fatalf("head405 digest = %q, want %q", batch[ref1.CanonicalTag].Digest, headerDigest)
 	}
-	// Deduplicated: only 1 HEAD + 1 GET = 2 hits total, not 4.
 	if head405Hits.Load() != 2 {
 		t.Fatalf("expected 2 requests for deduplicated head405 ref, got %d", head405Hits.Load())
 	}
@@ -320,18 +477,6 @@ func TestUnpinnedFallbackViaContainerImageAndTaskDigests(t *testing.T) {
 		workerCtrDigest = "sha256:5555555555555555555555555555555555555555555555555555555555555555"
 	)
 
-	origFetcher := ociFetcher
-	defer func() { ociFetcher = origFetcher }()
-	ociFetcher = fakeFetcher{
-		results: map[string]DigestResult{
-			"lscr.io/linuxserver/mariadb:latest":        {Digest: mariaDigest},
-			"registry-1.docker.io/vaultwarden/server:latest": {Digest: vaultNewDigest},
-			"registry-1.docker.io/library/alpine:3.20":  {Digest: alpineDigest},
-			"ghcr.io/org/worker-app:latest":             {Digest: workerCtrDigest},
-			"ghcr.io/org/truly-unpinned:latest":         {Digest: "sha256:6666"},
-		},
-	}
-
 	kv := map[string]any{}
 	mockCall := func(req plugin.Request) (any, error) {
 		switch req.Operation {
@@ -343,23 +488,27 @@ func TestUnpinnedFallbackViaContainerImageAndTaskDigests(t *testing.T) {
 		case "get-swarm-status":
 			return map[string]any{
 				"success": true,
+				"data":    map[string]any{"enabled": true, "clusterId": "cluster-1", "managerNodeId": "node-1"},
+			}, nil
+		case "check-images":
+			return map[string]any{
+				"success": true,
 				"data": map[string]any{
-					"enabled": true, "clusterId": "cluster-1", "managerNodeId": "node-1",
+					"lscr.io/linuxserver/mariadb:latest":  map[string]any{"updateType": "not_pulled", "latestDigest": mariaDigest},
+					"vaultwarden/server:latest":           map[string]any{"updateType": "not_pulled", "latestDigest": vaultNewDigest},
+					"alpine:3.20":                         map[string]any{"updateType": "not_pulled", "latestDigest": alpineDigest},
+					"ghcr.io/org/worker-app:latest":       map[string]any{"updateType": "not_pulled", "latestDigest": workerCtrDigest},
+					"ghcr.io/org/truly-unpinned:latest":   map[string]any{"updateType": "not_pulled", "latestDigest": "sha256:6666"},
 				},
 			}, nil
 		case "list-swarm-services":
 			return map[string]any{
 				"success": true,
 				"data": []map[string]any{
-					// Unpinned in spec, running locally on manager container -> resolved via container ImageID->RepoDigests
 					{"id": "svc-maria", "name": "db_mariadb", "stackName": "db", "image": "lscr.io/linuxserver/mariadb:latest", "mode": "replicated", "replicas": 1, "runningReplicas": 1},
-					// Unpinned in spec, resolved via running Swarm task image @sha256:... (older -> update_available)
 					{"id": "svc-vault", "name": "sec_vaultwarden", "stackName": "sec", "image": "vaultwarden/server:latest", "mode": "replicated", "replicas": 1, "runningReplicas": 1},
-					// Unpinned in spec, no container running on manager, but image RepoTags+RepoDigests exists -> resolved via image
 					{"id": "svc-alpine", "name": "tools_alpine", "stackName": "tools", "image": "alpine:3.20", "mode": "replicated", "replicas": 1, "runningReplicas": 1},
-					// Unpinned in spec, running on a remote worker node -> resolved via external node-digests fan-out
 					{"id": "svc-worker", "name": "apps_worker", "stackName": "apps", "image": "ghcr.io/org/worker-app:latest", "mode": "replicated", "replicas": 1, "runningReplicas": 1},
-					// Truly unpinned everywhere -> classified as unpinned
 					{"id": "svc-none", "name": "misc_unpinned", "stackName": "misc", "image": "ghcr.io/org/truly-unpinned:latest", "mode": "replicated", "replicas": 0, "runningReplicas": 0},
 				},
 				"pagination": map[string]any{"hasNextPage": false, "totalItems": 5},
@@ -452,17 +601,6 @@ func TestSafeUpdateOrderingAndForceUpdateRefresh(t *testing.T) {
 		newDigest = "sha256:9999999999999999999999999999999999999999999999999999999999999999"
 	)
 
-	origFetcher := ociFetcher
-	defer func() { ociFetcher = origFetcher }()
-	ociFetcher = fakeFetcher{
-		results: map[string]DigestResult{
-			"ghcr.io/getarcaneapp/arcane:v3.5.1":       {Digest: newDigest},
-			"ghcr.io/getarcaneapp/agent:v3.5.1":        {Digest: newDigest},
-			"registry-1.docker.io/library/nginx:latest": {Digest: newDigest},
-			"registry-1.docker.io/library/redis:7":     {Digest: newDigest},
-		},
-	}
-
 	serviceImages := map[string]string{
 		"s-arcane": "ghcr.io/getarcaneapp/arcane:v3.5.1@" + oldDigest,
 		"s-agent":  "ghcr.io/getarcaneapp/agent:v3.5.1@" + oldDigest,
@@ -482,6 +620,16 @@ func TestSafeUpdateOrderingAndForceUpdateRefresh(t *testing.T) {
 			return nil, nil
 		case "get-swarm-status":
 			return map[string]any{"success": true, "data": map[string]any{"enabled": true, "clusterId": "c1"}}, nil
+		case "check-images":
+			return map[string]any{
+				"success": true,
+				"data": map[string]any{
+					"ghcr.io/getarcaneapp/arcane:v3.5.1": map[string]any{"latestDigest": newDigest},
+					"ghcr.io/getarcaneapp/agent:v3.5.1":  map[string]any{"latestDigest": newDigest},
+					"nginx:latest":                       map[string]any{"latestDigest": newDigest},
+					"redis:7":                            map[string]any{"latestDigest": newDigest},
+				},
+			}, nil
 		case "list-swarm-services":
 			return map[string]any{
 				"success": true,
@@ -499,7 +647,6 @@ func TestSafeUpdateOrderingAndForceUpdateRefresh(t *testing.T) {
 			}
 			id := req.Path["serviceId"]
 			updateOrder = append(updateOrder, id)
-			// Simulate Docker pinning the new digest upon ForceUpdateService(QueryRegistry: true)
 			base, _, _ := strings.Cut(serviceImages[id], "@")
 			serviceImages[id] = base + "@" + newDigest
 			return map[string]any{"success": true, "data": map[string]any{"warnings": []string{}}}, nil
@@ -508,19 +655,16 @@ func TestSafeUpdateOrderingAndForceUpdateRefresh(t *testing.T) {
 		}
 	}
 
-	// Pass arcane services FIRST in request to verify backend ALWAYS moves them LAST!
 	resp, err := runForceUpdates(context.Background(), mockCall, nil, []string{"s-arcane", "s-agent", "s-redis", "s-web"}, nodeDigestMap{})
 	if err != nil {
 		t.Fatalf("runForceUpdates failed: %v", err)
 	}
 
-	// Non-self services MUST run before self/manager services.
 	wantOrder := []string{"s-web", "s-redis", "s-agent", "s-arcane"}
 	if !slices.Equal(updateOrder, wantOrder) {
 		t.Fatalf("update order = %v, want %v", updateOrder, wantOrder)
 	}
 
-	// All 4 services should now be up_to_date in refreshed snapshot.
 	if resp.Snapshot.Summary.UpToDate != 4 || resp.Snapshot.Summary.UpdatesAvailable != 0 {
 		t.Fatalf("expected all 4 services up_to_date after force update, got %+v", resp.Snapshot.Summary)
 	}
@@ -554,7 +698,6 @@ func TestSettingsStorageAndCredentialMasking(t *testing.T) {
 		},
 	}
 
-	// 1. Upsert ghcr.io credential
 	view, err := applySettingsAction(mockCall, cfg, "upsert-registry", map[string]any{
 		"host":     "https://GHCR.IO/",
 		"username": "ziad",
@@ -564,7 +707,6 @@ func TestSettingsStorageAndCredentialMasking(t *testing.T) {
 		t.Fatalf("upsert-registry failed: %v", err)
 	}
 
-	// Verify NO secret token leaks in JSON view!
 	viewJSON, _ := json.Marshal(view)
 	if strings.Contains(string(viewJSON), secretToken) || strings.Contains(string(viewJSON), configToken) {
 		t.Fatalf("SECRET TOKEN LEAKED in settings view: %s", string(viewJSON))
@@ -573,7 +715,6 @@ func TestSettingsStorageAndCredentialMasking(t *testing.T) {
 		t.Fatalf("expected 2 registries, got %+v", view.Registries)
 	}
 
-	// 2. Edit username with keepToken=true and blank token -> preserves secret in storage
 	_, err = applySettingsAction(mockCall, cfg, "upsert-registry", map[string]any{
 		"host":      "ghcr.io",
 		"username":  "ziad-updated",
@@ -588,7 +729,6 @@ func TestSettingsStorageAndCredentialMasking(t *testing.T) {
 		t.Fatalf("expected preserved token & updated username, got %+v", stored.Registries["ghcr.io"])
 	}
 
-	// 3. Toggle ignore service
 	view, err = applySettingsAction(mockCall, cfg, "toggle-ignore", map[string]any{
 		"serviceName": "infra_legacy",
 		"ignored":     true,
@@ -600,7 +740,6 @@ func TestSettingsStorageAndCredentialMasking(t *testing.T) {
 		t.Fatalf("unexpected ignoredServices: %v", view.IgnoredServices)
 	}
 
-	// 4. Delete registry
 	view, err = applySettingsAction(mockCall, cfg, "delete-registry", map[string]any{
 		"host": "ghcr.io",
 	})
@@ -662,7 +801,7 @@ func TestManifestAndStrictYAMLValidation(t *testing.T) {
 	if err := json.Unmarshal(out, &m); err != nil {
 		t.Fatalf("decode manifest JSON: %v", err)
 	}
-	if m.ID != pluginID || m.Name != pluginName || m.Version != pluginVersion || m.APIVersion != 1 || m.Backend != "native" {
+	if m.ID != pluginID || m.Name != pluginName || m.Version != "0.2.0" || m.APIVersion != 1 || m.Backend != "native" {
 		t.Fatalf("unexpected manifest identity: %+v", m)
 	}
 	if m.Hooks["ui.sidebar"] != pluginName || m.Hooks["ui.dashboard.widget"] != pluginName {
@@ -674,7 +813,14 @@ func TestManifestAndStrictYAMLValidation(t *testing.T) {
 	if m.HookOptions["schedule.hook0"].TimeoutSeconds != 180 {
 		t.Fatalf("expected 180s timeout for schedule hook, got %+v", m.HookOptions)
 	}
-	wantPerms := []string{"swarm:read", "swarm-services:list", "swarm-services:update", "containers:list", "images:list"}
+	wantPerms := []string{
+		"swarm:read",
+		"swarm-services:list",
+		"swarm-services:update",
+		"containers:list",
+		"images:list",
+		"image-updates:check",
+	}
 	if !slices.Equal(m.Permissions, wantPerms) {
 		t.Fatalf("permissions = %v, want %v", m.Permissions, wantPerms)
 	}
@@ -698,6 +844,26 @@ type fakeFetcher struct {
 }
 
 func (f fakeFetcher) FetchDigestsBatch(_ context.Context, refs []ImageRef, _ map[string]RegistryCredential, _ int) map[string]DigestResult {
+	out := make(map[string]DigestResult, len(refs))
+	for _, r := range refs {
+		if res, ok := f.results[r.CanonicalTag]; ok {
+			out[r.CanonicalTag] = res
+		} else {
+			out[r.CanonicalTag] = DigestResult{Error: "not mocked"}
+		}
+	}
+	return out
+}
+
+type recordingFetcher struct {
+	onFetch func([]ImageRef)
+	results map[string]DigestResult
+}
+
+func (f recordingFetcher) FetchDigestsBatch(_ context.Context, refs []ImageRef, _ map[string]RegistryCredential, _ int) map[string]DigestResult {
+	if f.onFetch != nil {
+		f.onFetch(refs)
+	}
 	out := make(map[string]DigestResult, len(refs))
 	for _, r := range refs {
 		if res, ok := f.results[r.CanonicalTag]; ok {

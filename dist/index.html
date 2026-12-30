@@ -1,191 +1,199 @@
 <style>
-  :root {
-    --su-bg: var(--background, #0b0d12);
-    --su-card: var(--card, #141821);
-    --su-card-fg: var(--card-foreground, #e8edf5);
-    --su-muted: var(--muted, #1d2330);
-    --su-muted-fg: var(--muted-foreground, #94a3b8);
-    --su-border: var(--border, rgba(148, 163, 184, 0.2));
-    --su-input: var(--input, rgba(148, 163, 184, 0.1));
-    --su-primary: var(--primary, #6366f1);
-    --su-primary-fg: var(--primary-foreground, #ffffff);
-    --su-success: var(--success, #10b981);
-    --su-warning: var(--warning, #f59e0b);
-    --su-destructive: var(--destructive, #ef4444);
-    --su-info: var(--info, #3b82f6);
-    --su-radius: var(--radius, 0.625rem);
-    --su-font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-    --su-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
-  }
-
   .su-root {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    color: var(--su-card-fg);
-    font-family: var(--su-font);
-    min-height: 120px;
+    gap: 0.875rem;
+    color: var(--foreground, var(--card-foreground, #e8edf5));
+    font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    font-size: 0.875rem;
+    line-height: 1.4;
   }
 
   .su-root.is-widget {
-    gap: 0.75rem;
+    gap: 0.625rem;
   }
 
-  /* Header */
-  .su-topbar {
+  /* Reset Arcane plugin.css default loud primary button styling inside our plugin */
+  .su-root button {
+    background: transparent;
+    color: var(--foreground, var(--card-foreground));
+    border: 1px solid transparent;
+    box-shadow: none;
+    padding: 0;
+    min-height: 0;
+    font-weight: 500;
+    border-radius: calc(var(--radius, 0.5rem) - 2px);
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  }
+
+  .su-root button:hover:enabled {
+    filter: none;
+  }
+
+  .su-root input:not([type="checkbox"], [type="radio"]),
+  .su-root select {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius, 0.5rem) - 2px);
+    color: var(--foreground, var(--card-foreground));
+    min-height: 2rem;
+    height: 2rem;
+    padding: 0 0.625rem;
+    font-size: 0.8125rem;
+    box-shadow: none;
+  }
+
+  .su-root input::placeholder {
+    color: var(--muted-foreground);
+  }
+
+  /* Top bar: Underline Tabs left, Arcane-style action buttons right */
+  .su-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+    padding-bottom: 0;
   }
 
-  .su-title-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.625rem;
-  }
-
-  .su-title {
-    font-size: 1.125rem;
-    font-weight: 650;
-    margin: 0;
-    letter-spacing: -0.01em;
+  .su-tabs {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.25rem;
+    margin-bottom: -1px;
+    overflow-x: auto;
   }
 
-  .su-cluster-pill {
+  .su-root button.su-tab {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
-    font-size: 0.75rem;
-    font-family: var(--su-mono);
-    color: var(--su-muted-fg);
-    background: color-mix(in srgb, var(--su-muted) 75%, transparent);
-    border: 1px solid var(--su-border);
-    border-radius: 999px;
-    padding: 0.175rem 0.6rem;
-  }
-
-  .su-cluster-switcher {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-  }
-
-  .su-cluster-btn {
-    background: transparent;
-    color: var(--su-muted-fg);
-    border: 1px solid var(--su-border);
-    border-radius: 999px;
-    padding: 0.2rem 0.65rem;
-    min-height: 1.75rem;
-    font-size: 0.75rem;
+    gap: 0.4rem;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 500;
-    cursor: pointer;
-    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    color: var(--muted-foreground);
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    white-space: nowrap;
   }
 
-  .su-cluster-btn:hover {
-    color: var(--su-card-fg);
-    background: color-mix(in srgb, var(--su-muted) 70%, transparent);
+  .su-root button.su-tab:hover:enabled {
+    color: var(--foreground, var(--card-foreground));
   }
 
-  .su-cluster-btn.active {
-    background: color-mix(in srgb, var(--su-primary) 16%, transparent);
-    color: var(--su-card-fg);
-    border-color: color-mix(in srgb, var(--su-primary) 55%, var(--su-border));
+  .su-root button.su-tab.active {
+    color: var(--foreground, var(--card-foreground));
+    border-bottom-color: var(--primary);
+  }
+
+  .su-tab-count {
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    color: var(--muted-foreground);
+    background: color-mix(in srgb, var(--muted) 80%, transparent);
+  }
+
+  .su-tab-count.is-primary {
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 15%, transparent);
+  }
+
+  .su-tab-count.is-warn {
+    color: var(--warning, #f59e0b);
+    background: color-mix(in srgb, var(--warning, #f59e0b) 15%, transparent);
   }
 
   .su-actions {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
+    padding-bottom: 0.45rem;
   }
 
-  .su-btn {
+  /* Arcane native button variants */
+  .su-root button.su-btn,
+  .su-root a.su-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.375rem;
-    min-height: 2rem;
-    padding: 0.3rem 0.75rem;
+    height: 2rem;
+    padding: 0 0.7rem;
     font-size: 0.8125rem;
     font-weight: 500;
-    border-radius: calc(var(--su-radius) - 3px);
-    border: 1px solid var(--su-border);
-    background: color-mix(in srgb, var(--su-card) 85%, var(--su-muted));
-    color: var(--su-card-fg);
-    cursor: pointer;
+    border-radius: calc(var(--radius, 0.5rem) - 2px);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--foreground, var(--card-foreground));
     text-decoration: none;
     white-space: nowrap;
-    transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+    cursor: pointer;
   }
 
-  .su-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--su-muted) 88%, transparent);
+  .su-root button.su-btn:hover:enabled,
+  .su-root a.su-btn:hover {
+    background: color-mix(in srgb, var(--muted) 65%, transparent);
   }
 
-  .su-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+  .su-root button.su-btn-accent {
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
+    color: var(--primary);
+    border-color: color-mix(in srgb, var(--primary) 35%, transparent);
   }
 
-  .su-btn-primary {
-    background: var(--su-primary);
-    color: var(--su-primary-fg);
-    border-color: transparent;
+  .su-root button.su-btn-accent:hover:enabled {
+    background: color-mix(in srgb, var(--primary) 24%, transparent);
+    border-color: color-mix(in srgb, var(--primary) 48%, transparent);
   }
 
-  .su-btn-primary:hover:not(:disabled) {
-    filter: brightness(0.94);
-    background: var(--su-primary);
+  .su-root button.su-btn-danger {
+    background: color-mix(in srgb, var(--destructive) 14%, transparent);
+    color: var(--destructive);
+    border-color: color-mix(in srgb, var(--destructive) 35%, transparent);
   }
 
-  .su-btn-warning {
-    background: color-mix(in srgb, var(--su-warning) 18%, transparent);
-    color: var(--su-warning);
-    border-color: color-mix(in srgb, var(--su-warning) 45%, var(--su-border));
+  .su-root button.su-btn-danger:hover:enabled {
+    background: color-mix(in srgb, var(--destructive) 22%, transparent);
   }
 
-  .su-btn-warning:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--su-warning) 26%, transparent);
+  .su-root button.su-btn-icon {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    position: relative;
   }
 
-  .su-btn-danger {
-    background: color-mix(in srgb, var(--su-destructive) 16%, transparent);
-    color: var(--su-destructive);
-    border-color: color-mix(in srgb, var(--su-destructive) 45%, var(--su-border));
-  }
-
-  .su-btn-danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--su-destructive) 25%, transparent);
-  }
-
-  .su-btn-sm {
-    min-height: 1.7rem;
-    padding: 0.2rem 0.55rem;
+  .su-root button.su-btn-sm {
+    height: 1.75rem;
+    padding: 0 0.55rem;
     font-size: 0.75rem;
   }
 
-  .su-btn-icon {
-    min-height: 1.7rem;
-    width: 1.7rem;
-    padding: 0;
+  .su-root button.su-btn-ghost {
+    border-color: transparent;
+    color: var(--muted-foreground);
   }
 
-  .su-pill-count {
-    font-size: 0.6875rem;
-    font-variant-numeric: tabular-nums;
-    background: color-mix(in srgb, var(--su-muted) 90%, transparent);
-    border: 1px solid var(--su-border);
+  .su-root button.su-btn-ghost:hover:enabled {
+    color: var(--foreground, var(--card-foreground));
+    background: color-mix(in srgb, var(--muted) 60%, transparent);
+  }
+
+  .su-dot-indicator {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
     border-radius: 999px;
-    padding: 0.02rem 0.4rem;
-    color: var(--su-muted-fg);
+    background: var(--primary);
   }
 
   .su-spin {
@@ -196,244 +204,130 @@
     to { transform: rotate(360deg); }
   }
 
-  /* Summary KPI cards */
-  .su-kpis {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 0.625rem;
-  }
-
-  .su-kpi {
-    background: color-mix(in srgb, var(--su-card) 92%, var(--su-muted));
-    border: 1px solid var(--su-border);
-    border-radius: var(--su-radius);
-    padding: 0.7rem 0.9rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    text-align: left;
-    color: inherit;
-    cursor: pointer;
-    transition: border-color 120ms ease, background 120ms ease;
-  }
-
-  .su-kpi:hover {
-    border-color: color-mix(in srgb, var(--su-primary) 50%, var(--su-border));
-    background: color-mix(in srgb, var(--su-muted) 55%, var(--su-card));
-  }
-
-  .su-kpi.is-static {
-    cursor: default;
-  }
-
-  .su-kpi.is-static:hover {
-    border-color: var(--su-border);
-    background: color-mix(in srgb, var(--su-card) 92%, var(--su-muted));
-  }
-
-  .su-kpi.active {
-    border-color: color-mix(in srgb, var(--su-primary) 65%, var(--su-border));
-    background: color-mix(in srgb, var(--su-primary) 10%, var(--su-card));
-  }
-
-  .su-kpi-label {
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--su-muted-fg);
-  }
-
-  .su-kpi-value {
-    font-size: 1.3rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.2;
-    display: flex;
-    align-items: baseline;
-    gap: 0.4rem;
-  }
-
-  .su-kpi-value.is-updates { color: var(--su-primary); }
-  .su-kpi-value.is-ok { color: var(--su-success); }
-  .su-kpi-value.is-warn { color: var(--su-warning); }
-
-  .su-kpi-sub {
-    font-size: 0.75rem;
-    font-weight: 400;
-    color: var(--su-muted-fg);
-  }
-
-  /* Alerts & Banners */
-  .su-alert {
-    padding: 0.65rem 0.85rem;
-    border-radius: var(--su-radius);
-    border: 1px solid var(--su-border);
-    font-size: 0.8125rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .su-alert-error {
-    background: color-mix(in srgb, var(--su-destructive) 12%, transparent);
-    border-color: color-mix(in srgb, var(--su-destructive) 42%, var(--su-border));
-  }
-
-  .su-alert-warn {
-    background: color-mix(in srgb, var(--su-warning) 12%, transparent);
-    border-color: color-mix(in srgb, var(--su-warning) 42%, var(--su-border));
-  }
-
-  .su-alert-success {
-    background: color-mix(in srgb, var(--su-success) 12%, transparent);
-    border-color: color-mix(in srgb, var(--su-success) 42%, var(--su-border));
-  }
-
-  .su-alert-info {
-    background: color-mix(in srgb, var(--su-info) 12%, transparent);
-    border-color: color-mix(in srgb, var(--su-info) 42%, var(--su-border));
-  }
-
-  /* Toolbar */
+  /* ArcaneTable-style filter toolbar */
   .su-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.625rem;
-    padding: 0.6rem 0.75rem;
-    background: color-mix(in srgb, var(--su-card) 82%, var(--su-muted));
-    border: 1px solid var(--su-border);
-    border-radius: var(--su-radius);
   }
 
-  .su-tabs {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.3rem;
-  }
-
-  .su-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.25rem 0.6rem;
-    min-height: 1.85rem;
-    font-size: 0.78rem;
-    font-weight: 500;
-    border-radius: calc(var(--su-radius) - 3px);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--su-muted-fg);
-    cursor: pointer;
-    transition: all 120ms ease;
-  }
-
-  .su-tab:hover {
-    color: var(--su-card-fg);
-    background: color-mix(in srgb, var(--su-muted) 75%, transparent);
-  }
-
-  .su-tab.active {
-    color: var(--su-card-fg);
-    background: color-mix(in srgb, var(--su-primary) 16%, transparent);
-    border-color: color-mix(in srgb, var(--su-primary) 48%, var(--su-border));
-  }
-
-  .su-filters-right {
+  .su-toolbar-left {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    flex: 1 1 280px;
-    justify-content: flex-end;
+    flex: 1 1 260px;
   }
 
   .su-search-wrap {
     position: relative;
-    flex: 1 1 200px;
-    max-width: 320px;
+    width: 240px;
+    max-width: 100%;
     display: flex;
     align-items: center;
   }
 
   .su-search-icon {
     position: absolute;
-    left: 0.6rem;
-    color: var(--su-muted-fg);
+    left: 0.55rem;
+    color: var(--muted-foreground);
     pointer-events: none;
     display: inline-flex;
   }
 
-  .su-search {
+  .su-root input.su-search {
     width: 100%;
-    min-height: 2rem;
-    padding: 0.3rem 1.8rem 0.3rem 2rem;
-    font-size: 0.8125rem;
-    border-radius: calc(var(--su-radius) - 3px);
-    border: 1px solid var(--su-border);
-    background: var(--su-input);
-    color: var(--su-card-fg);
+    padding-left: 1.85rem;
+    padding-right: 1.65rem;
   }
 
-  .su-search-clear {
+  .su-root button.su-search-clear {
     position: absolute;
     right: 0.3rem;
-    background: transparent;
-    border: none;
-    color: var(--su-muted-fg);
-    cursor: pointer;
+    width: 1.35rem;
+    height: 1.35rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted-foreground);
     font-size: 0.9rem;
-    padding: 0 0.3rem;
   }
 
-  .su-select {
-    min-height: 2rem;
-    padding: 0.25rem 0.6rem;
-    font-size: 0.8125rem;
-    border-radius: calc(var(--su-radius) - 3px);
-    border: 1px solid var(--su-border);
-    background: var(--su-input);
-    color: var(--su-card-fg);
-    cursor: pointer;
+  .su-root button.su-search-clear:hover:enabled {
+    color: var(--foreground, var(--card-foreground));
   }
 
-  /* Bulk bar */
-  .su-bulkbar {
+  .su-cluster-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .su-root button.su-cluster-btn {
+    height: 2rem;
+    padding: 0 0.6rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+  }
+
+  .su-root button.su-cluster-btn.active {
+    color: var(--foreground, var(--card-foreground));
+    background: color-mix(in srgb, var(--muted) 75%, transparent);
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  }
+
+  .su-toolbar-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Subtle inline notifications */
+  .su-notice {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.625rem;
-    padding: 0.55rem 0.8rem;
-    background: color-mix(in srgb, var(--su-primary) 9%, var(--su-card));
-    border: 1px solid color-mix(in srgb, var(--su-primary) 35%, var(--su-border));
-    border-radius: var(--su-radius);
+    padding: 0.55rem 0.75rem;
+    border-radius: calc(var(--radius, 0.5rem) - 1px);
+    border: 1px solid var(--border);
     font-size: 0.8125rem;
+    background: color-mix(in srgb, var(--muted) 35%, transparent);
   }
 
-  .su-bulk-info {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
+  .su-notice.is-error {
+    border-color: color-mix(in srgb, var(--destructive) 40%, var(--border));
+    background: color-mix(in srgb, var(--destructive) 10%, transparent);
   }
 
-  .su-bulk-note {
+  .su-notice.is-warn {
+    border-color: color-mix(in srgb, var(--warning, #f59e0b) 40%, var(--border));
+    background: color-mix(in srgb, var(--warning, #f59e0b) 10%, transparent);
+  }
+
+  .su-notice.is-success {
+    border-color: color-mix(in srgb, var(--success, #10b981) 40%, var(--border));
+    background: color-mix(in srgb, var(--success, #10b981) 10%, transparent);
+  }
+
+  .su-subnote {
     font-size: 0.75rem;
-    color: var(--su-muted-fg);
+    color: var(--muted-foreground);
   }
 
-  /* Table */
+  /* Flat ArcaneTable layout */
   .su-table-wrap {
-    border: 1px solid var(--su-border);
-    border-radius: var(--su-radius);
-    background: var(--su-card);
+    width: 100%;
     overflow-x: auto;
+    border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+    border-radius: var(--radius, 0.5rem);
   }
 
   .su-table {
@@ -444,20 +338,17 @@
 
   .su-table th {
     text-align: left;
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--su-muted-fg);
-    background: color-mix(in srgb, var(--su-muted) 55%, var(--su-card));
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
     padding: 0.6rem 0.75rem;
-    border-bottom: 1px solid var(--su-border);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
     white-space: nowrap;
   }
 
   .su-table td {
     padding: 0.65rem 0.75rem;
-    border-bottom: 1px solid color-mix(in srgb, var(--su-border) 65%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 48%, transparent);
     vertical-align: middle;
   }
 
@@ -466,246 +357,210 @@
   }
 
   .su-table tbody tr:hover {
-    background: color-mix(in srgb, var(--su-muted) 42%, transparent);
+    background: color-mix(in srgb, var(--muted) 35%, transparent);
   }
 
   .su-table tbody tr.is-ignored {
-    opacity: 0.6;
+    opacity: 0.55;
   }
 
   .su-table input[type="checkbox"] {
-    width: 0.95rem;
-    height: 0.95rem;
+    width: 0.9375rem;
+    height: 0.9375rem;
     margin: 0;
     cursor: pointer;
-    accent-color: var(--su-primary);
+    accent-color: var(--primary);
   }
 
-  .su-svc-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 170px;
-  }
-
-  .su-svc-top {
-    display: flex;
+  /* Cell components matching Arcane's built-in Updates table */
+  .su-stack-cell {
+    display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    flex-wrap: wrap;
-  }
-
-  .su-svc-link {
-    font-weight: 650;
-    color: var(--su-card-fg);
-    text-decoration: none;
-  }
-
-  .su-svc-link:hover {
-    color: var(--su-primary);
-    text-decoration: underline;
-  }
-
-  .su-stack-tag {
-    display: inline-flex;
-    align-items: center;
-    font-size: 0.675rem;
-    font-weight: 600;
-    padding: 0.1rem 0.42rem;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--stack-color, var(--su-primary)) 16%, transparent);
-    color: color-mix(in srgb, var(--stack-color, var(--su-primary)) 82%, var(--su-card-fg));
-  }
-
-  .su-stack-tag.is-standalone {
-    background: color-mix(in srgb, var(--su-muted-fg) 14%, transparent);
-    color: var(--su-muted-fg);
-  }
-
-  .su-mini-badge {
-    display: inline-flex;
-    align-items: center;
-    font-size: 0.65rem;
-    font-weight: 600;
-    padding: 0.08rem 0.38rem;
-    border-radius: 999px;
-    border: 1px solid var(--su-border);
-    color: var(--su-muted-fg);
+    color: var(--muted-foreground);
     white-space: nowrap;
   }
 
-  .su-mini-self {
-    background: color-mix(in srgb, var(--su-warning) 15%, transparent);
-    border-color: color-mix(in srgb, var(--su-warning) 42%, var(--su-border));
-    color: var(--su-warning);
+  .su-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 140px;
   }
 
-  .su-mini-source {
-    background: color-mix(in srgb, var(--su-info) 12%, transparent);
-    border-color: color-mix(in srgb, var(--su-info) 35%, var(--su-border));
-    color: var(--su-info);
+  .su-name-link {
+    font-weight: 500;
+    color: var(--foreground, var(--card-foreground));
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 220px;
   }
+
+  .su-name-link:hover {
+    text-decoration: underline;
+  }
+
+  .su-replicas {
+    font-size: 0.72rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    color: var(--muted-foreground);
+  }
+
+  .su-subtle-tag {
+    font-size: 0.6875rem;
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.04rem 0.4rem;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  /* Exact match to Arcane's VersionCellView + DigestCell */
+  .su-version-dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    align-items: center;
+    width: max-content;
+  }
+
+  .su-version-dl dt {
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+    font-weight: 400;
+  }
+
+  .su-version-dl dd {
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .su-digest-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: var(--muted);
+    border-radius: 0.75rem;
+    padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.75rem;
+    line-height: 1.15rem;
+    white-space: nowrap;
+  }
+
+  .su-digest-prefix {
+    color: var(--muted-foreground);
+  }
+
+  .su-digest-hash {
+    color: var(--foreground, var(--card-foreground));
+  }
+
+  .su-root button.su-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 999px;
+    color: var(--muted-foreground);
+  }
+
+  .su-root button.su-copy-btn:hover:enabled {
+    color: var(--foreground, var(--card-foreground));
+    background: color-mix(in srgb, var(--background) 45%, transparent);
+  }
+
+  .su-status-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .su-status-inline.is-ok { color: var(--success, #10b981); }
+  .su-status-inline.is-warn { color: var(--warning, #f59e0b); }
+  .su-status-inline.is-err { color: var(--destructive, #ef4444); }
+  .su-status-inline.is-muted { color: var(--muted-foreground); }
 
   .su-image-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    max-width: 290px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: 280px;
   }
 
-  .su-image-name {
-    font-family: var(--su-mono);
-    font-size: 0.775rem;
+  .su-image-text {
+    font-size: 0.8125rem;
+    color: var(--foreground, var(--card-foreground));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .su-image-sub {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.7rem;
-    color: var(--su-muted-fg);
-  }
-
-  .su-digest-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 195px;
-  }
-
-  .su-digest-row {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    font-family: var(--su-mono);
-    font-size: 0.73rem;
-  }
-
-  .su-digest-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.12rem 0.42rem;
-    border-radius: 5px;
-    border: 1px solid var(--su-border);
-    background: color-mix(in srgb, var(--su-muted) 65%, transparent);
-    color: var(--su-card-fg);
-    font-family: var(--su-mono);
-    font-size: 0.72rem;
-    cursor: pointer;
-    transition: border-color 120ms ease;
-  }
-
-  .su-digest-chip:hover {
-    border-color: var(--su-primary);
-  }
-
-  .su-digest-chip.is-new {
-    border-color: color-mix(in srgb, var(--su-primary) 50%, var(--su-border));
-    background: color-mix(in srgb, var(--su-primary) 14%, transparent);
-  }
-
-  .su-digest-chip.is-unpinned {
-    color: var(--su-warning);
-    border-style: dashed;
-    border-color: color-mix(in srgb, var(--su-warning) 50%, var(--su-border));
-    cursor: default;
-  }
-
-  .su-arrow {
-    color: var(--su-muted-fg);
-    font-size: 0.75rem;
-  }
-
-  /* Status badges */
-  .su-status-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    min-width: 145px;
-  }
-
-  .su-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    width: fit-content;
-    font-size: 0.72rem;
-    font-weight: 600;
-    padding: 0.18rem 0.55rem;
-    border-radius: 999px;
-    border: 1px solid transparent;
+  .su-time-cell {
+    font-size: 0.78rem;
+    color: var(--muted-foreground);
     white-space: nowrap;
-  }
-
-  .su-badge-update {
-    background: color-mix(in srgb, var(--su-primary) 18%, transparent);
-    color: color-mix(in srgb, var(--su-primary) 88%, #ffffff);
-    border-color: color-mix(in srgb, var(--su-primary) 45%, transparent);
-  }
-
-  .su-badge-ok {
-    background: color-mix(in srgb, var(--su-success) 16%, transparent);
-    color: var(--su-success);
-    border-color: color-mix(in srgb, var(--su-success) 38%, transparent);
-  }
-
-  .su-badge-unpinned {
-    background: color-mix(in srgb, var(--su-warning) 16%, transparent);
-    color: var(--su-warning);
-    border-color: color-mix(in srgb, var(--su-warning) 40%, transparent);
-  }
-
-  .su-badge-auth {
-    background: color-mix(in srgb, var(--su-destructive) 16%, transparent);
-    color: var(--su-destructive);
-    border-color: color-mix(in srgb, var(--su-destructive) 40%, transparent);
-  }
-
-  .su-badge-error {
-    background: color-mix(in srgb, var(--su-destructive) 14%, transparent);
-    color: var(--su-destructive);
-    border-color: color-mix(in srgb, var(--su-destructive) 36%, transparent);
-  }
-
-  .su-badge-unchecked {
-    background: color-mix(in srgb, var(--su-muted-fg) 15%, transparent);
-    color: var(--su-muted-fg);
-    border-color: var(--su-border);
-  }
-
-  .su-status-note {
-    font-size: 0.71rem;
-    color: var(--su-muted-fg);
-    max-width: 220px;
-    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
   }
 
   .su-row-actions {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
     justify-content: flex-end;
+    gap: 0.3rem;
   }
 
+  /* Empty state matching Arcane's understated EmptyState */
   .su-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     text-align: center;
-    padding: 2rem 1rem;
-    color: var(--su-muted-fg);
-    border: 1px dashed var(--su-border);
-    border-radius: var(--su-radius);
-    font-size: 0.875rem;
+    gap: 0.5rem;
+    padding: 3rem 1.25rem;
+    border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    border-radius: var(--radius, 0.5rem);
   }
 
-  /* Modal */
+  .su-empty-icon {
+    color: var(--muted-foreground);
+    opacity: 0.75;
+    display: inline-flex;
+    margin-bottom: 0.15rem;
+  }
+
+  .su-empty-title {
+    font-size: 0.9375rem;
+    font-weight: 550;
+    color: var(--foreground, var(--card-foreground));
+    margin: 0;
+  }
+
+  .su-empty-desc {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    margin: 0 0 0.35rem;
+    max-width: 440px;
+  }
+
+  /* Modals */
   .su-modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.58);
+    background: rgba(0, 0, 0, 0.55);
     backdrop-filter: blur(2px);
     display: flex;
     align-items: center;
@@ -716,13 +571,13 @@
 
   .su-modal {
     width: 100%;
-    max-width: 620px;
+    max-width: 580px;
     max-height: 88vh;
     overflow-y: auto;
-    background: var(--su-card);
-    border: 1px solid var(--su-border);
-    border-radius: var(--su-radius);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    background: var(--card, var(--background));
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 0.5rem);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
     display: flex;
     flex-direction: column;
   }
@@ -732,25 +587,25 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--su-border);
+    border-bottom: 1px solid var(--border);
   }
 
   .su-modal-title {
     margin: 0;
-    font-size: 0.95rem;
-    font-weight: 650;
+    font-size: 0.9375rem;
+    font-weight: 600;
   }
 
   .su-modal-body {
     padding: 1rem;
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: 0.85rem;
   }
 
   .su-modal-footer {
     padding: 0.75rem 1rem;
-    border-top: 1px solid var(--su-border);
+    border-top: 1px solid var(--border);
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
@@ -774,46 +629,8 @@
 
   .su-field label {
     font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--su-muted-fg);
-  }
-
-  .su-input {
-    min-height: 2rem;
-    padding: 0.35rem 0.6rem;
-    font-size: 0.8125rem;
-    border-radius: calc(var(--su-radius) - 3px);
-    border: 1px solid var(--su-border);
-    background: var(--su-input);
-    color: var(--su-card-fg);
-  }
-
-  .su-presets {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-
-  .su-preset-btn {
-    font-size: 0.7rem;
-    font-family: var(--su-mono);
-    padding: 0.15rem 0.45rem;
-    border-radius: 999px;
-    border: 1px solid var(--su-border);
-    background: transparent;
-    color: var(--su-muted-fg);
-    cursor: pointer;
-  }
-
-  .su-preset-btn:hover {
-    color: var(--su-card-fg);
-    border-color: var(--su-primary);
-  }
-
-  .su-cred-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
   }
 
   .su-cred-row {
@@ -822,9 +639,28 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.55rem 0.7rem;
-    border: 1px solid var(--su-border);
-    border-radius: calc(var(--su-radius) - 2px);
-    background: color-mix(in srgb, var(--su-muted) 45%, var(--su-card));
+    border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    border-radius: calc(var(--radius, 0.5rem) - 2px);
+  }
+
+  .su-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .su-root button.su-preset-btn {
+    height: 1.5rem;
+    padding: 0 0.5rem;
+    font-size: 0.7rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+  }
+
+  .su-root button.su-preset-btn:hover:enabled {
+    color: var(--foreground, var(--card-foreground));
+    background: color-mix(in srgb, var(--muted) 60%, transparent);
   }
 
   .su-toast {
@@ -832,37 +668,60 @@
     bottom: 1rem;
     right: 1rem;
     z-index: 80;
-    padding: 0.55rem 0.85rem;
-    border-radius: var(--su-radius);
-    background: var(--su-card);
-    border: 1px solid color-mix(in srgb, var(--su-primary) 50%, var(--su-border));
+    padding: 0.5rem 0.85rem;
+    border-radius: var(--radius, 0.5rem);
+    background: var(--card, var(--background));
+    border: 1px solid var(--border);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
     font-size: 0.8rem;
   }
 
-  /* Widget list */
-  .su-widget-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-
-  .su-widget-item {
+  /* Compact Dashboard Widget */
+  .su-widget-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.45rem 0.65rem;
-    border: 1px solid var(--su-border);
-    border-radius: calc(var(--su-radius) - 2px);
-    background: var(--su-card);
-    color: inherit;
-    text-decoration: none;
-    font-size: 0.78rem;
   }
 
-  .su-widget-item:hover {
-    background: color-mix(in srgb, var(--su-muted) 65%, var(--su-card));
+  .su-widget-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.78rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .su-widget-meta strong {
+    color: var(--foreground, var(--card-foreground));
+    font-weight: 600;
+  }
+
+  .su-widget-list {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  }
+
+  .su-widget-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.2rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+    color: inherit;
+    text-decoration: none;
+    font-size: 0.8rem;
+  }
+
+  .su-widget-row:last-child {
+    border-bottom: none;
+  }
+
+  .su-widget-row:hover {
+    background: color-mix(in srgb, var(--muted) 35%, transparent);
   }
 </style>
 
@@ -870,11 +729,6 @@
 
 <script>
 (() => {
-  const STACK_PALETTE = [
-    "#3b82f6", "#10b981", "#a855f7", "#f59e0b", "#ec4899", "#06b6d4",
-    "#f97316", "#8b5cf6", "#14b8a6", "#84cc16", "#ef4444", "#0ea5e9",
-  ];
-
   const isWidget = window.arcane?.context?.target === "dashboard.widget";
 
   const state = {
@@ -887,14 +741,14 @@
     updatingIds: new Set(),
     bulkUpdating: false,
     selectedIds: new Set(),
-    filterTab: "all", // all | updates | up_to_date | attention | ignored
+    filterTab: "updates", // updates | all | attention | ignored
     selectedStack: "all",
     search: "",
     error: "",
-    banner: null, // { type: 'success'|'warn'|'error', title, details: [] }
-    confirmModal: null, // { title, message, serviceIds, hasSelf }
+    banner: null,
+    confirmModal: null,
     settingsOpen: false,
-    settingsTab: "registries", // registries | ignored
+    settingsTab: "registries",
     settingsSaving: false,
     settingsError: "",
     credForm: { host: "", username: "", token: "", insecure: false, editing: false },
@@ -902,6 +756,20 @@
   };
 
   let toastTimer = null;
+
+  const ICONS = {
+    update: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15 11-3-3-3 3"/><path d="M12 16V8"/></svg>`,
+    layers: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/></svg>`,
+    alert: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+    image: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`,
+    search: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+    refresh: (spin) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="${spin ? "su-spin" : ""}"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
+    gear: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
+    copy: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
+    checkCircle: (size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>`,
+    eyeOff: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`,
+    eye: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  };
 
   function esc(str) {
     return String(str ?? "")
@@ -920,16 +788,6 @@
       state.toast = "";
       render();
     }, 2400);
-  }
-
-  function stackColor(stackName) {
-    if (!stackName) return "var(--su-muted-fg)";
-    let hash = 2166136261;
-    for (let i = 0; i < stackName.length; i++) {
-      hash ^= stackName.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    return STACK_PALETTE[Math.abs(hash) % STACK_PALETTE.length];
   }
 
   function currentCluster() {
@@ -969,8 +827,6 @@
     return [...byCluster.values()];
   }
 
-  // Collect running container/image RepoDigests across ALL visible Arcane environments
-  // (managers + workers) so unpinned Swarm service specs still resolve their live running digest.
   async function collectClusterNodeDigests() {
     const merged = { byServiceId: {}, byServiceName: {}, byTagRef: {} };
     try {
@@ -987,9 +843,7 @@
           if (v && !merged.byTagRef[k]) merged.byTagRef[k] = v;
         }
       }
-    } catch (_) {
-      // Best-effort fallback; manager still resolves locally.
-    }
+    } catch (_) {}
     state.resolvedDigests = merged;
     return merged;
   }
@@ -1052,9 +906,7 @@
     try {
       const resolvedDigests = await collectClusterNodeDigests();
       const params = { resolvedDigests };
-      if (serviceIds.length > 0) {
-        params.serviceIds = serviceIds;
-      }
+      if (serviceIds.length > 0) params.serviceIds = serviceIds;
       const res = await window.arcane.call("check", params, { environments: [cluster.envId] });
       const entry = res?.byEnvironment?.[0];
       if (!entry?.data) {
@@ -1066,7 +918,7 @@
         showToast("Service digest refreshed");
       } else {
         const n = state.snapshot?.summary?.updatesAvailable ?? 0;
-        showToast(n > 0 ? `Check complete — ${n} update${n === 1 ? "" : "s"} available` : "Check complete — all checked services up to date");
+        showToast(n > 0 ? `${n} update${n === 1 ? "" : "s"} available` : "All Swarm services are up to date");
       }
     } catch (err) {
       state.error = err?.message || String(err);
@@ -1088,10 +940,9 @@
         title: "Self / Manager Service Included",
         message:
           matched.length > 1
-            ? `Your selection includes Arcane service(s) (${names}). They will be force-updated LAST after all other services finish, and the Arcane UI may briefly disconnect while it restarts.`
+            ? `Your selection includes Arcane service(s) (${names}). They will be updated last after all other services finish, and the UI may briefly disconnect while it restarts.`
             : `Force-updating ${names} will restart Arcane itself and may briefly interrupt your UI connection.`,
         serviceIds,
-        hasSelf: true,
       };
       render();
       return;
@@ -1107,9 +958,7 @@
     state.confirmModal = null;
     state.error = "";
     state.banner = null;
-    if (serviceIds.length > 1) {
-      state.bulkUpdating = true;
-    }
+    if (serviceIds.length > 1) state.bulkUpdating = true;
     for (const id of serviceIds) state.updatingIds.add(id);
     render();
 
@@ -1125,11 +974,8 @@
       }
 
       const { results = [], snapshot } = entry.data;
-      if (snapshot) {
-        state.snapshot = snapshot;
-      }
+      if (snapshot) state.snapshot = snapshot;
 
-      // If any updated service still had an unpinned spec without a local digest, re-poll node-digests once.
       const needsNodeRefresh = (state.snapshot?.services || []).some(
         (s) => serviceIds.includes(s.id) && s.specUnpinned && !s.currentDigest
       );
@@ -1140,9 +986,7 @@
           { resolvedDigests: freshDigests },
           { environments: [cluster.envId] }
         );
-        if (stRes?.byEnvironment?.[0]?.data) {
-          state.snapshot = stRes.byEnvironment[0].data;
-        }
+        if (stRes?.byEnvironment?.[0]?.data) state.snapshot = stRes.byEnvironment[0].data;
       }
 
       for (const id of serviceIds) state.selectedIds.delete(id);
@@ -1151,36 +995,21 @@
       const ok = results.filter((r) => r.success);
       const failed = results.filter((r) => !r.success);
       const details = [];
-      for (const r of failed) {
-        details.push(`${r.serviceName || r.serviceId}: ${r.error || "failed"}`);
-      }
+      for (const r of failed) details.push(`${r.serviceName || r.serviceId}: ${r.error || "failed"}`);
       for (const r of ok) {
-        if (r.warnings?.length) {
-          details.push(`${r.serviceName}: ${r.warnings.join("; ")}`);
-        }
+        if (r.warnings?.length) details.push(`${r.serviceName}: ${r.warnings.join("; ")}`);
       }
 
       if (failed.length === 0) {
         state.banner = {
           type: "success",
-          title:
-            ok.length === 1
-              ? `Force-updated ${ok[0].serviceName || ok[0].serviceId}.`
-              : `Force-updated ${ok.length} services successfully.`,
+          title: ok.length === 1 ? `Updated ${ok[0].serviceName || ok[0].serviceId}.` : `Updated ${ok.length} services.`,
           details,
         };
       } else if (ok.length > 0) {
-        state.banner = {
-          type: "warn",
-          title: `Updated ${ok.length} service(s), ${failed.length} failed.`,
-          details,
-        };
+        state.banner = { type: "warn", title: `Updated ${ok.length} service(s), ${failed.length} failed.`, details };
       } else {
-        state.banner = {
-          type: "error",
-          title: `Force update failed for ${failed.length} service(s).`,
-          details,
-        };
+        state.banner = { type: "error", title: `Update failed for ${failed.length} service(s).`, details };
       }
     } catch (err) {
       state.error = err?.message || String(err);
@@ -1203,7 +1032,6 @@
       if (!entry?.data?.settings) {
         throw new Error(res?.failedEnvironments?.[0]?.message || "Could not save settings.");
       }
-      // Reload status so ignored counts & badges refresh immediately.
       const stRes = await window.arcane.call(
         "status",
         { resolvedDigests: state.resolvedDigests },
@@ -1237,10 +1065,17 @@
     const ts = Date.parse(iso);
     if (Number.isNaN(ts)) return iso;
     const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-    if (diffSec < 45) return "Just now";
+    if (diffSec < 45) return "just now";
     if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
     if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
     return `${Math.floor(diffSec / 86400)}d ago`;
+  }
+
+  function formatCheckedAt(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   }
 
   function formatExactTime(iso) {
@@ -1252,18 +1087,108 @@
     }
   }
 
+  function copyDigest(text) {
+    if (!text) return;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast("Copied digest")).catch(() => {});
+    }
+  }
+
+  function renderDigestPill(fullDigest, shortDigest, tip) {
+    if (!fullDigest) return `<span class="su-status-inline is-muted">—</span>`;
+    const disp = shortDigest || fullDigest;
+    const colonIdx = disp.indexOf(":");
+    const prefix = colonIdx > 0 ? disp.slice(0, colonIdx + 1) : "";
+    const hash = colonIdx > 0 ? disp.slice(colonIdx + 1) : disp;
+    return `
+      <span class="su-digest-pill" title="${esc(tip || fullDigest)}">
+        ${prefix ? `<span class="su-digest-prefix">${esc(prefix)}</span>` : ""}<span class="su-digest-hash">${esc(hash)}</span>
+        <button type="button" class="su-copy-btn" data-copy="${esc(fullDigest)}" title="Copy full digest" aria-label="Copy digest">${ICONS.copy}</button>
+      </span>
+    `;
+  }
+
+  function renderVersionCell(s) {
+    const srcTip = s.digestSource && s.digestSource !== "spec"
+      ? `${s.currentDigest}\nResolved via ${s.digestSource} (unpinned service spec)`
+      : s.currentDigest;
+
+    if (s.status === "update_available") {
+      return `
+        <dl class="su-version-dl">
+          <dt>Current</dt>
+          <dd>${renderDigestPill(s.currentDigest, s.shortCurrentDigest, srcTip)}</dd>
+          <dt>Latest</dt>
+          <dd>${renderDigestPill(s.latestDigest, s.shortLatestDigest, s.latestDigest)}</dd>
+        </dl>
+      `;
+    }
+
+    if (s.status === "up_to_date") {
+      return `
+        <dl class="su-version-dl">
+          <dt>Current</dt>
+          <dd>
+            ${renderDigestPill(s.currentDigest, s.shortCurrentDigest, srcTip)}
+            <span class="su-status-inline is-ok" title="${esc(s.note || "Matches latest registry digest")}">${ICONS.checkCircle(13)} Up to date</span>
+          </dd>
+        </dl>
+      `;
+    }
+
+    if (s.status === "unpinned") {
+      return `
+        <dl class="su-version-dl">
+          <dt>Current</dt>
+          <dd><span class="su-status-inline is-warn" title="${esc(s.note || "No local digest found")}">Unpinned</span></dd>
+          ${s.latestDigest ? `<dt>Latest</dt><dd>${renderDigestPill(s.latestDigest, s.shortLatestDigest, s.latestDigest)}</dd>` : ""}
+        </dl>
+      `;
+    }
+
+    if (s.status === "auth_required") {
+      return `
+        <dl class="su-version-dl">
+          <dt>Current</dt>
+          <dd>${s.currentDigest ? renderDigestPill(s.currentDigest, s.shortCurrentDigest, srcTip) : `<span class="su-status-inline is-muted">Unpinned</span>`}</dd>
+          <dt>Status</dt>
+          <dd><span class="su-status-inline is-err" title="${esc((s.error || "Authentication required") + (s.note ? "\n" + s.note : ""))}">Auth required</span></dd>
+        </dl>
+      `;
+    }
+
+    if (s.status === "error") {
+      return `
+        <dl class="su-version-dl">
+          <dt>Current</dt>
+          <dd>${s.currentDigest ? renderDigestPill(s.currentDigest, s.shortCurrentDigest, srcTip) : `<span class="su-status-inline is-muted">Unpinned</span>`}</dd>
+          <dt>Status</dt>
+          <dd><span class="su-status-inline is-err" title="${esc(s.error || "Registry error")}">Check failed</span></dd>
+        </dl>
+      `;
+    }
+
+    return `
+      <dl class="su-version-dl">
+        <dt>Current</dt>
+        <dd>
+          ${s.currentDigest ? renderDigestPill(s.currentDigest, s.shortCurrentDigest, srcTip) : `<span class="su-status-inline is-muted">Unpinned</span>`}
+          <span class="su-status-inline is-muted">Not checked</span>
+        </dd>
+      </dl>
+    `;
+  }
+
   function filteredServices() {
     const all = state.snapshot?.services || [];
     const q = state.search.trim().toLowerCase();
     return all.filter((s) => {
-      if (state.filterTab === "ignored") {
-        if (!s.ignored) return false;
-      } else if (state.filterTab === "updates") {
+      if (state.filterTab === "updates") {
         if (s.ignored || s.status !== "update_available") return false;
-      } else if (state.filterTab === "up_to_date") {
-        if (s.ignored || s.status !== "up_to_date") return false;
       } else if (state.filterTab === "attention") {
         if (s.ignored || !["unpinned", "auth_required", "error"].includes(s.status)) return false;
+      } else if (state.filterTab === "ignored") {
+        if (!s.ignored) return false;
       }
 
       if (state.selectedStack === "__standalone__") {
@@ -1281,73 +1206,39 @@
     });
   }
 
-  function statusBadgeHTML(svc) {
-    switch (svc.status) {
-      case "update_available":
-        return `<span class="su-badge su-badge-update">Update Available</span>`;
-      case "up_to_date":
-        return `<span class="su-badge su-badge-ok">Up to Date</span>`;
-      case "unpinned":
-        return `<span class="su-badge su-badge-unpinned">Unpinned</span>`;
-      case "auth_required":
-        return `<span class="su-badge su-badge-auth">Auth Required</span>`;
-      case "error":
-        return `<span class="su-badge su-badge-error">Error</span>`;
-      default:
-        return `<span class="su-badge su-badge-unchecked">Unchecked</span>`;
-    }
-  }
-
-  function copyDigest(text) {
-    if (!text) return;
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast("Copied digest to clipboard")).catch(() => {});
-    }
-  }
-
   function renderWidget() {
     const snap = state.snapshot;
     const summary = snap?.summary || {};
     const updates = (snap?.services || []).filter((s) => !s.ignored && s.status === "update_available");
 
     return `
-      <header class="su-topbar">
-        <div class="su-title-group">
-          <h2 class="su-title">Swarm Updates</h2>
+      <div class="su-widget-head">
+        <div class="su-widget-meta">
+          <span><strong>${summary.updatesAvailable ?? 0}</strong> updates</span>
+          <span><strong>${summary.upToDate ?? 0}</strong> up to date</span>
+          ${summary.needsAttention ? `<span><strong>${summary.needsAttention}</strong> attention</span>` : ""}
         </div>
-        <div class="su-actions">
+        <div style="display:inline-flex;gap:0.35rem">
           <button type="button" id="su-check-btn" class="su-btn su-btn-sm" ${state.checking || state.loading ? "disabled" : ""}>
-            ${state.checking ? "Checking…" : "Check"}
+            ${ICONS.refresh(state.checking)}
+            <span>${state.checking ? "Checking…" : "Check"}</span>
           </button>
-          <a class="su-btn su-btn-sm su-btn-primary" href="/plugins/swarm-updates" target="_top">Open</a>
-        </div>
-      </header>
-      <div class="su-kpis">
-        <div class="su-kpi is-static">
-          <span class="su-kpi-label">Updates</span>
-          <span class="su-kpi-value ${summary.updatesAvailable > 0 ? "is-updates" : ""}">${summary.updatesAvailable ?? 0}</span>
-        </div>
-        <div class="su-kpi is-static">
-          <span class="su-kpi-label">Up to Date</span>
-          <span class="su-kpi-value is-ok">${summary.upToDate ?? 0}</span>
-        </div>
-        <div class="su-kpi is-static">
-          <span class="su-kpi-label">Attention</span>
-          <span class="su-kpi-value ${summary.needsAttention > 0 ? "is-warn" : ""}">${summary.needsAttention ?? 0}</span>
+          <a class="su-btn su-btn-sm" href="/plugins/swarm-updates" target="_top">Open</a>
         </div>
       </div>
-      <div class="su-widget-list">
-        ${
-          updates.length > 0
-            ? updates.slice(0, 5).map((s) => `
-              <a class="su-widget-item" href="/plugins/swarm-updates" target="_top">
-                <span><strong>${esc(s.shortName)}</strong> <span style="color:var(--su-muted-fg)">${esc(s.stackName || "standalone")}</span></span>
-                <span class="su-badge su-badge-update">Update</span>
-              </a>
-            `).join("") + (updates.length > 5 ? `<a class="su-widget-item" href="/plugins/swarm-updates" target="_top">+${updates.length - 5} more updates available</a>` : "")
-            : `<div class="su-empty" style="padding:0.75rem">${snap?.hasCachedScan ? "All monitored Swarm services are up to date." : "Click Check to scan Swarm service images."}</div>`
-        }
-      </div>
+      ${
+        updates.length > 0
+          ? `<div class="su-widget-list">
+              ${updates.slice(0, 6).map((s) => `
+                <a class="su-widget-row" href="/plugins/swarm-updates" target="_top">
+                  <span><strong style="font-weight:500">${esc(s.shortName)}</strong> <span class="su-subnote">${esc(s.stackName || "standalone")}</span></span>
+                  <span class="su-subnote" style="font-family:var(--font-mono)">${esc(s.displayImage)}</span>
+                </a>
+              `).join("")}
+              ${updates.length > 6 ? `<a class="su-widget-row" href="/plugins/swarm-updates" target="_top"><span class="su-subnote">+${updates.length - 6} more updates available</span></a>` : ""}
+            </div>`
+          : `<div class="su-subnote" style="padding:0.5rem 0">${snap?.hasCachedScan ? `All ${summary.totalServices ?? 0} Swarm services are up to date.` : "Click Check to scan Swarm services."}</div>`
+      }
     `;
   }
 
@@ -1366,56 +1257,48 @@
             <button type="button" id="su-settings-close" class="su-btn su-btn-sm">Close</button>
           </div>
           <div class="su-modal-body">
-            <div class="su-tabs">
+            <div class="su-tabs" style="border-bottom:1px solid var(--border)">
               <button type="button" class="su-tab ${state.settingsTab === "registries" ? "active" : ""}" data-settings-tab="registries">
-                Registry Credentials <span class="su-pill-count">${regs.length}</span>
+                Registry Overrides <span class="su-tab-count">${regs.length}</span>
               </button>
               <button type="button" class="su-tab ${state.settingsTab === "ignored" ? "active" : ""}" data-settings-tab="ignored">
-                Ignored Services <span class="su-pill-count">${ignored.length}</span>
+                Ignored Services <span class="su-tab-count">${ignored.length}</span>
               </button>
             </div>
 
-            ${state.settingsError ? `<div class="su-alert su-alert-error">${esc(state.settingsError)}</div>` : ""}
+            ${state.settingsError ? `<div class="su-notice is-error">${esc(state.settingsError)}</div>` : ""}
 
             ${
               state.settingsTab === "registries"
                 ? `
-                  <div style="font-size:0.78rem;color:var(--su-muted-fg);line-height:1.45">
-                    Add credentials for private registries (such as <code>ghcr.io</code> PATs or Docker Hub accounts) used when checking remote OCI digests.
-                    Secrets are stored in Arcane plugin storage and are never echoed back in plaintext. Force Updates automatically use Arcane's configured registries.
+                  <div class="su-subnote" style="line-height:1.45">
+                    Swarm Updates automatically uses all logins configured in Arcane's <strong>Settings → Container Registries</strong>.
+                    Add credentials here only if you want a plugin-specific override or plain HTTP access for a self-hosted registry.
                   </div>
 
-                  <div class="su-cred-list">
-                    ${
-                      regs.length === 0
-                        ? `<div class="su-empty" style="padding:0.9rem">No registry credentials configured yet.</div>`
-                        : regs.map((r) => `
-                          <div class="su-cred-row">
-                            <div>
-                              <div style="font-family:var(--su-mono);font-weight:600;font-size:0.8rem">
-                                ${esc(r.host)}
-                                ${r.insecure ? `<span class="su-mini-badge su-mini-self">HTTP</span>` : ""}
-                                ${r.source === "config" ? `<span class="su-mini-badge">plugins.yaml</span>` : ""}
-                              </div>
-                              <div style="font-size:0.74rem;color:var(--su-muted-fg)">
-                                User: <strong>${esc(r.username || "—")}</strong> · Token: ${r.hasToken ? "•••••••• (configured)" : "not set"}
-                              </div>
+                  ${
+                    regs.length > 0
+                      ? regs.map((r) => `
+                        <div class="su-cred-row">
+                          <div>
+                            <div style="font-family:var(--font-mono);font-size:0.8rem;font-weight:500">
+                              ${esc(r.host)}
+                              ${r.insecure ? `<span class="su-subtle-tag">HTTP</span>` : ""}
+                              ${r.source === "config" ? `<span class="su-subtle-tag">plugins.yaml</span>` : ""}
                             </div>
-                            <div class="su-row-actions">
-                              <button type="button" class="su-btn su-btn-sm" data-edit-reg="${esc(r.host)}">Edit</button>
-                              ${
-                                r.source !== "config"
-                                  ? `<button type="button" class="su-btn su-btn-sm su-btn-danger" data-del-reg="${esc(r.host)}" ${state.settingsSaving ? "disabled" : ""}>Remove</button>`
-                                  : ""
-                              }
-                            </div>
+                            <div class="su-subnote">User: ${esc(r.username || "—")} · Token: ${r.hasToken ? "•••••••• (saved)" : "not set"}</div>
                           </div>
-                        `).join("")
-                    }
-                  </div>
+                          <div class="su-row-actions">
+                            <button type="button" class="su-btn su-btn-sm" data-edit-reg="${esc(r.host)}">Edit</button>
+                            ${r.source !== "config" ? `<button type="button" class="su-btn su-btn-sm su-btn-danger" data-del-reg="${esc(r.host)}" ${state.settingsSaving ? "disabled" : ""}>Remove</button>` : ""}
+                          </div>
+                        </div>
+                      `).join("")
+                      : `<div class="su-subnote">No custom overrides configured (using Arcane's saved Container Registries).</div>`
+                  }
 
-                  <form id="su-cred-form" style="border-top:1px solid var(--su-border);padding-top:0.85rem;display:flex;flex-direction:column;gap:0.65rem">
-                    <div style="font-size:0.8rem;font-weight:600">${f.editing ? `Edit ${esc(f.host)}` : "Add / Update Registry Credential"}</div>
+                  <form id="su-cred-form" style="border-top:1px solid var(--border);padding-top:0.8rem;display:flex;flex-direction:column;gap:0.65rem">
+                    <div style="font-size:0.8125rem;font-weight:550">${f.editing ? `Edit ${esc(f.host)}` : "Add Registry Override"}</div>
                     <div class="su-presets">
                       <button type="button" class="su-preset-btn" data-preset-host="ghcr.io">ghcr.io</button>
                       <button type="button" class="su-preset-btn" data-preset-host="registry-1.docker.io">docker.io</button>
@@ -1425,45 +1308,43 @@
                     <div class="su-form-grid">
                       <div class="su-field is-full">
                         <label for="su-cred-host">Registry Host</label>
-                        <input id="su-cred-host" class="su-input" type="text" placeholder="ghcr.io or registry.example.com" value="${esc(f.host)}" required />
+                        <input id="su-cred-host" type="text" placeholder="ghcr.io or registry.example.com" value="${esc(f.host)}" required />
                       </div>
                       <div class="su-field">
                         <label for="su-cred-user">Username</label>
-                        <input id="su-cred-user" class="su-input" type="text" placeholder="github-username" value="${esc(f.username)}" autocomplete="off" />
+                        <input id="su-cred-user" type="text" placeholder="username" value="${esc(f.username)}" autocomplete="off" />
                       </div>
                       <div class="su-field">
                         <label for="su-cred-token">Token / Password</label>
-                        <input id="su-cred-token" class="su-input" type="password" placeholder="${f.editing ? "Leave blank to keep existing" : "ghp_... or PAT"}" value="${esc(f.token)}" autocomplete="new-password" />
+                        <input id="su-cred-token" type="password" placeholder="${f.editing ? "Leave blank to keep existing" : "PAT or token"}" value="${esc(f.token)}" autocomplete="new-password" />
                       </div>
                     </div>
-                    <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.78rem;color:var(--su-muted-fg);cursor:pointer">
+                    <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.78rem;color:var(--muted-foreground);cursor:pointer">
                       <input id="su-cred-insecure" type="checkbox" ${f.insecure ? "checked" : ""} />
-                      <span>Use plain HTTP (for self-hosted insecure registries)</span>
+                      <span>Use plain HTTP (self-hosted insecure registry)</span>
                     </label>
                     <div style="display:flex;gap:0.5rem;justify-content:flex-end">
-                      ${f.editing ? `<button type="button" id="su-cred-cancel" class="su-btn su-btn-sm">Cancel Edit</button>` : ""}
-                      <button type="submit" class="su-btn su-btn-sm su-btn-primary" ${state.settingsSaving ? "disabled" : ""}>
-                        ${state.settingsSaving ? "Saving…" : "Save Credential"}
+                      ${f.editing ? `<button type="button" id="su-cred-cancel" class="su-btn su-btn-sm">Cancel</button>` : ""}
+                      <button type="submit" class="su-btn su-btn-sm su-btn-accent" ${state.settingsSaving ? "disabled" : ""}>
+                        ${state.settingsSaving ? "Saving…" : "Save Override"}
                       </button>
                     </div>
                   </form>
                 `
                 : `
-                  <div style="font-size:0.78rem;color:var(--su-muted-fg);line-height:1.45">
-                    Ignored services are excluded from update summary counters and from "Update All". You can still view or force-update them manually.
+                  <div class="su-subnote" style="line-height:1.45">
+                    Ignored services are excluded from Updates Available and Update All. You can still inspect or force-update them manually.
                   </div>
-                  <div class="su-cred-list">
-                    ${
-                      ignored.length === 0
-                        ? `<div class="su-empty" style="padding:0.9rem">No ignored services. Use the eye icon on any service row to ignore it.</div>`
-                        : ignored.map((name) => `
-                          <div class="su-cred-row">
-                            <span style="font-family:var(--su-mono);font-size:0.8rem">${esc(name)}</span>
-                            <button type="button" class="su-btn su-btn-sm" data-unignore-name="${esc(name)}" ${state.settingsSaving ? "disabled" : ""}>Restore</button>
-                          </div>
-                        `).join("")
-                    }
-                  </div>
+                  ${
+                    ignored.length === 0
+                      ? `<div class="su-subnote">No ignored services.</div>`
+                      : ignored.map((name) => `
+                        <div class="su-cred-row">
+                          <span style="font-family:var(--font-mono);font-size:0.8rem">${esc(name)}</span>
+                          <button type="button" class="su-btn su-btn-sm" data-unignore-name="${esc(name)}" ${state.settingsSaving ? "disabled" : ""}>Restore</button>
+                        </div>
+                      `).join("")
+                  }
                 `
             }
           </div>
@@ -1477,16 +1358,16 @@
     const m = state.confirmModal;
     return `
       <div class="su-modal-backdrop" id="su-confirm-backdrop">
-        <div class="su-modal" style="max-width:480px" role="dialog" aria-modal="true">
+        <div class="su-modal" style="max-width:460px" role="dialog" aria-modal="true">
           <div class="su-modal-header">
             <h3 class="su-modal-title">${esc(m.title)}</h3>
           </div>
           <div class="su-modal-body">
-            <p style="margin:0;font-size:0.84rem;line-height:1.5">${esc(m.message)}</p>
+            <p style="margin:0;font-size:0.84rem;line-height:1.5;color:var(--muted-foreground)">${esc(m.message)}</p>
           </div>
           <div class="su-modal-footer">
             <button type="button" id="su-confirm-cancel" class="su-btn su-btn-sm">Cancel</button>
-            <button type="button" id="su-confirm-proceed" class="su-btn su-btn-sm su-btn-warning">Proceed with Force Update</button>
+            <button type="button" id="su-confirm-proceed" class="su-btn su-btn-sm su-btn-accent">Update</button>
           </div>
         </div>
       </div>
@@ -1505,7 +1386,7 @@
 
     if (isWidget) {
       root.innerHTML = state.loading && !state.snapshot
-        ? `<div class="su-empty" style="padding:1rem">Loading Swarm update status…</div>`
+        ? `<div class="su-subnote" style="padding:0.5rem 0">Loading Swarm update status…</div>`
         : renderWidget();
       bindEvents();
       return;
@@ -1517,43 +1398,64 @@
     const services = snap?.services || [];
     const settingsCount = (snap?.settings?.registries?.length || 0) + (snap?.settings?.ignoredServices?.length || 0);
 
-    const refreshIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${state.checking || state.loading ? "su-spin" : ""}"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`;
-    const gearIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`;
-    const searchIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
+    const updatableSafe = services.filter((s) => !s.ignored && !s.isSelfService && s.status === "update_available");
+    const updatableSelf = services.filter((s) => !s.ignored && s.isSelfService && s.status === "update_available");
+    const selectedCount = state.selectedIds.size;
 
-    const peerNote = cluster && cluster.peerEnvs.length > 1 ? ` · deduplicated across ${cluster.peerEnvs.length} envs` : "";
-    const peerTitle = cluster
-      ? `Swarm Cluster ID: ${cluster.clusterId}\nManager Environment: ${cluster.envName}` +
-        (cluster.peerEnvs.length > 1 ? `\nShared by: ${cluster.peerEnvs.map((e) => e.name || e.id).join(", ")}` : "")
-      : "";
+    const primaryActionBtn =
+      selectedCount > 0
+        ? `<button type="button" id="su-update-selected" class="su-btn su-btn-accent" ${state.bulkUpdating ? "disabled" : ""}>
+             ${ICONS.update}
+             <span>${state.bulkUpdating ? "Updating…" : `Update Selected (${selectedCount})`}</span>
+           </button>`
+        : updatableSafe.length > 0
+          ? `<button type="button" id="su-update-all" class="su-btn su-btn-accent" ${state.bulkUpdating ? "disabled" : ""}>
+               ${ICONS.update}
+               <span>${state.bulkUpdating ? "Updating…" : `Update All (${updatableSafe.length})`}</span>
+             </button>`
+          : "";
 
     let html = `
-      <header class="su-topbar">
-        <div class="su-title-group">
-          <h1 class="su-title">Swarm Updates</h1>
-          ${
-            state.clusters.length > 1
-              ? `<div class="su-cluster-switcher">
-                  ${state.clusters.map((c) => `
-                    <button type="button" class="su-cluster-btn ${c.clusterId === cluster?.clusterId ? "active" : ""}" data-cluster="${esc(c.clusterId)}" title="${esc(c.clusterId)}">
-                      ${esc(c.envName)} (${esc(c.clusterId.slice(0, 8))})
-                    </button>
-                  `).join("")}
-                </div>`
-              : cluster
-                ? `<span class="su-cluster-pill" title="${esc(peerTitle)}">${esc(cluster.envName)} · ${esc(cluster.clusterId.slice(0, 10))}${esc(peerNote)}</span>`
-                : ""
-          }
-        </div>
-        <div class="su-actions">
-          <button type="button" id="su-settings-btn" class="su-btn" ${!cluster ? "disabled" : ""}>
-            ${gearIcon}
-            <span>Settings</span>
-            ${settingsCount > 0 ? `<span class="su-pill-count">${settingsCount}</span>` : ""}
+      <header class="su-header">
+        <nav class="su-tabs" role="tablist" aria-label="Swarm update views">
+          <button type="button" class="su-tab ${state.filterTab === "updates" ? "active" : ""}" data-tab="updates" role="tab">
+            ${ICONS.update}
+            <span>Updates Available</span>
+            ${(summary.updatesAvailable ?? 0) > 0 ? `<span class="su-tab-count is-primary">${summary.updatesAvailable}</span>` : ""}
           </button>
-          <button type="button" id="su-check-btn" class="su-btn su-btn-primary" ${!cluster || state.checking || state.loading || state.bulkUpdating ? "disabled" : ""}>
-            ${refreshIcon}
-            <span>${state.checking ? "Checking registries…" : "Check Updates"}</span>
+          <button type="button" class="su-tab ${state.filterTab === "all" ? "active" : ""}" data-tab="all" role="tab">
+            ${ICONS.layers}
+            <span>All Services</span>
+            ${(summary.totalServices ?? 0) > 0 ? `<span class="su-tab-count">${summary.totalServices}</span>` : ""}
+          </button>
+          <button type="button" class="su-tab ${state.filterTab === "attention" ? "active" : ""}" data-tab="attention" role="tab">
+            ${ICONS.alert}
+            <span>Attention</span>
+            ${(summary.needsAttention ?? 0) > 0 ? `<span class="su-tab-count is-warn">${summary.needsAttention}</span>` : ""}
+          </button>
+          ${
+            (summary.ignored ?? 0) > 0
+              ? `<button type="button" class="su-tab ${state.filterTab === "ignored" ? "active" : ""}" data-tab="ignored" role="tab">
+                   ${ICONS.eyeOff}
+                   <span>Ignored</span>
+                   <span class="su-tab-count">${summary.ignored}</span>
+                 </button>`
+              : ""
+          }
+        </nav>
+
+        <div class="su-actions">
+          ${primaryActionBtn}
+          <button type="button" id="su-check-btn" class="su-btn" ${!cluster || state.checking || state.loading || state.bulkUpdating ? "disabled" : ""}>
+            ${ICONS.refresh(state.checking)}
+            <span>${state.checking ? "Checking…" : "Check Updates"}</span>
+          </button>
+          <button type="button" id="su-refresh-btn" class="su-btn su-btn-icon" title="Reload cached status" aria-label="Reload" ${state.loading || state.checking ? "disabled" : ""}>
+            ${ICONS.refresh(state.loading)}
+          </button>
+          <button type="button" id="su-settings-btn" class="su-btn su-btn-icon" title="Settings" aria-label="Settings" ${!cluster ? "disabled" : ""}>
+            ${ICONS.gear}
+            ${settingsCount > 0 ? `<span class="su-dot-indicator"></span>` : ""}
           </button>
         </div>
       </header>
@@ -1561,7 +1463,7 @@
 
     if (state.error) {
       html += `
-        <div class="su-alert su-alert-error" role="alert">
+        <div class="su-notice is-error" role="alert">
           <span>${esc(state.error)}</span>
           <button type="button" id="su-retry-btn" class="su-btn su-btn-sm">Retry</button>
         </div>
@@ -1570,18 +1472,18 @@
 
     if (state.banner) {
       html += `
-        <div class="su-alert su-alert-${esc(state.banner.type)}" role="status">
+        <div class="su-notice is-${esc(state.banner.type)}" role="status">
           <div>
-            <strong>${esc(state.banner.title)}</strong>
-            ${state.banner.details?.length ? `<div style="margin-top:0.25rem;font-size:0.75rem;color:var(--su-muted-fg)">${state.banner.details.map(esc).join(" · ")}</div>` : ""}
+            <span>${esc(state.banner.title)}</span>
+            ${state.banner.details?.length ? `<div class="su-subnote" style="margin-top:0.2rem">${state.banner.details.map(esc).join(" · ")}</div>` : ""}
           </div>
-          <button type="button" id="su-banner-close" class="su-btn su-btn-sm">Dismiss</button>
+          <button type="button" id="su-banner-close" class="su-btn su-btn-sm su-btn-ghost">Dismiss</button>
         </div>
       `;
     }
 
     if (state.loading && !snap) {
-      html += `<div class="su-empty">Discovering Swarm cluster and loading cached update status…</div>`;
+      html += `<div class="su-empty"><p class="su-empty-desc">Loading Swarm services…</p></div>`;
       root.innerHTML = html;
       bindEvents();
       return;
@@ -1590,8 +1492,9 @@
     if (!cluster || !snap) {
       html += `
         <div class="su-empty">
-          <strong>No active Swarm manager environment found.</strong><br/>
-          Ensure Swarm mode is enabled on a visible manager environment and this plugin has Swarm permissions.
+          <span class="su-empty-icon">${ICONS.alert}</span>
+          <p class="su-empty-title">No active Swarm manager environment found</p>
+          <p class="su-empty-desc">Ensure Swarm mode is enabled on a visible manager environment and this plugin has Swarm permissions.</p>
         </div>
       `;
       root.innerHTML = html;
@@ -1599,130 +1502,94 @@
       return;
     }
 
-    // KPI stat cards
-    const attentionSub = [
-      summary.unpinned ? `${summary.unpinned} unpinned` : "",
-      summary.authRequired ? `${summary.authRequired} auth` : "",
-      summary.errors ? `${summary.errors} err` : "",
-    ].filter(Boolean).join(" · ") || "All clear";
-
-    html += `
-      <section class="su-kpis" aria-label="Update summary">
-        <button type="button" class="su-kpi ${state.filterTab === "updates" ? "active" : ""}" data-tab="updates">
-          <span class="su-kpi-label">Updates Available</span>
-          <span class="su-kpi-value ${summary.updatesAvailable > 0 ? "is-updates" : ""}">${summary.updatesAvailable ?? 0}<span class="su-kpi-sub">of ${summary.totalServices ?? 0}</span></span>
-        </button>
-        <button type="button" class="su-kpi ${state.filterTab === "up_to_date" ? "active" : ""}" data-tab="up_to_date">
-          <span class="su-kpi-label">Up to Date</span>
-          <span class="su-kpi-value is-ok">${summary.upToDate ?? 0}<span class="su-kpi-sub">verified</span></span>
-        </button>
-        <button type="button" class="su-kpi ${state.filterTab === "attention" ? "active" : ""}" data-tab="attention">
-          <span class="su-kpi-label">Needs Attention</span>
-          <span class="su-kpi-value ${summary.needsAttention > 0 ? "is-warn" : ""}">${summary.needsAttention ?? 0}<span class="su-kpi-sub">${esc(attentionSub)}</span></span>
-        </button>
-        <div class="su-kpi is-static" title="${esc(snap.lastCheckedAt ? "Last checked: " + formatExactTime(snap.lastCheckedAt) + "\nBackground schedule: " + snap.schedule : "No registry check recorded yet")}">
-          <span class="su-kpi-label">Last Checked</span>
-          <span class="su-kpi-value" style="font-size:1.05rem">${esc(formatRelativeTime(snap.lastCheckedAt))}<span class="su-kpi-sub">Auto: every 6h</span></span>
-        </div>
-      </section>
-    `;
-
-    // Filter toolbar
+    const visible = filteredServices();
     const standaloneCount = services.filter((s) => !s.stackName).length;
+    const rangeText = visible.length > 0 ? `1–${visible.length} of ${visible.length}` : `0 of ${services.length}`;
+    const lastCheckedTip = snap.lastCheckedAt
+      ? `Last checked: ${formatExactTime(snap.lastCheckedAt)}\nBackground schedule: ${snap.schedule}`
+      : "No registry check recorded yet";
+
+    // Toolbar above table (ArcaneTable style)
     html += `
-      <section class="su-toolbar" aria-label="Service filters">
-        <div class="su-tabs" role="tablist">
-          <button type="button" class="su-tab ${state.filterTab === "all" ? "active" : ""}" data-tab="all">
-            All <span class="su-pill-count">${summary.totalServices ?? 0}</span>
-          </button>
-          <button type="button" class="su-tab ${state.filterTab === "updates" ? "active" : ""}" data-tab="updates">
-            Updates Available <span class="su-pill-count">${summary.updatesAvailable ?? 0}</span>
-          </button>
-          <button type="button" class="su-tab ${state.filterTab === "up_to_date" ? "active" : ""}" data-tab="up_to_date">
-            Up to Date <span class="su-pill-count">${summary.upToDate ?? 0}</span>
-          </button>
-          <button type="button" class="su-tab ${state.filterTab === "attention" ? "active" : ""}" data-tab="attention">
-            Needs Attention <span class="su-pill-count">${summary.needsAttention ?? 0}</span>
-          </button>
-          ${
-            (summary.ignored ?? 0) > 0
-              ? `<button type="button" class="su-tab ${state.filterTab === "ignored" ? "active" : ""}" data-tab="ignored">
-                  Ignored <span class="su-pill-count">${summary.ignored}</span>
-                </button>`
-              : ""
-          }
-        </div>
-        <div class="su-filters-right">
-          <select id="su-stack-select" class="su-select" aria-label="Filter by stack">
+      <div class="su-toolbar">
+        <div class="su-toolbar-left">
+          <div class="su-search-wrap">
+            <span class="su-search-icon">${ICONS.search}</span>
+            <input id="su-search-input" class="su-search" type="search" placeholder="Search…" value="${esc(state.search)}" autocomplete="off" />
+            ${state.search ? `<button type="button" id="su-search-clear" class="su-search-clear" aria-label="Clear search">×</button>` : ""}
+          </div>
+          <select id="su-stack-select" aria-label="Filter by stack">
             <option value="all" ${state.selectedStack === "all" ? "selected" : ""}>All stacks</option>
             ${(snap.stacks || []).map((st) => `<option value="${esc(st)}" ${state.selectedStack === st ? "selected" : ""}>${esc(st)}</option>`).join("")}
             ${standaloneCount > 0 ? `<option value="__standalone__" ${state.selectedStack === "__standalone__" ? "selected" : ""}>Standalone (${standaloneCount})</option>` : ""}
           </select>
-          <div class="su-search-wrap">
-            <span class="su-search-icon">${searchIcon}</span>
-            <input id="su-search-input" class="su-search" type="search" placeholder="Filter services or images… (/)" value="${esc(state.search)}" autocomplete="off" />
-            ${state.search ? `<button type="button" id="su-search-clear" class="su-search-clear" aria-label="Clear search">×</button>` : ""}
-          </div>
+          ${
+            state.clusters.length > 1
+              ? `<div class="su-cluster-group">
+                  ${state.clusters.map((c) => `
+                    <button type="button" class="su-cluster-btn ${c.clusterId === cluster?.clusterId ? "active" : ""}" data-cluster="${esc(c.clusterId)}" title="${esc(c.clusterId)}">
+                      ${esc(c.envName)}
+                    </button>
+                  `).join("")}
+                </div>`
+              : ""
+          }
+          ${selectedCount > 0 ? `<button type="button" id="su-clear-sel" class="su-btn su-btn-sm su-btn-ghost">Clear selection (${selectedCount})</button>` : ""}
         </div>
-      </section>
+
+        <div class="su-toolbar-right">
+          <span>${esc(rangeText)}</span>
+          <span>·</span>
+          <span title="${esc(lastCheckedTip)}">Last checked: ${esc(formatRelativeTime(snap.lastCheckedAt))}</span>
+        </div>
+      </div>
     `;
 
-    // Bulk action bar
-    const updatableSafe = services.filter((s) => !s.ignored && !s.isSelfService && s.status === "update_available");
-    const updatableSelf = services.filter((s) => !s.ignored && s.isSelfService && s.status === "update_available");
-    const selectedCount = state.selectedIds.size;
-
-    if (selectedCount > 0 || updatableSafe.length > 0 || updatableSelf.length > 0) {
-      const selfNote =
-        updatableSelf.length > 0
-          ? `Excludes self/manager service (${updatableSelf.map((s) => s.name).join(", ")}) from Update All — select or update it individually.`
-          : "";
+    if (updatableSelf.length > 0 && state.filterTab === "updates") {
       html += `
-        <div class="su-bulkbar">
-          <div class="su-bulk-info">
-            ${
-              selectedCount > 0
-                ? `<strong>${selectedCount} service${selectedCount === 1 ? "" : "s"} selected</strong>`
-                : `<strong>${updatableSafe.length + updatableSelf.length} update${updatableSafe.length + updatableSelf.length === 1 ? "" : "s"} ready</strong>`
-            }
-            ${selfNote ? `<span class="su-bulk-note">${esc(selfNote)}</span>` : ""}
-          </div>
-          <div class="su-actions">
-            ${
-              selectedCount > 0
-                ? `<button type="button" id="su-clear-sel" class="su-btn su-btn-sm">Clear</button>
-                   <button type="button" id="su-update-selected" class="su-btn su-btn-sm su-btn-primary" ${state.bulkUpdating ? "disabled" : ""}>
-                     ${state.bulkUpdating ? "Updating…" : `Update Selected (${selectedCount})`}
-                   </button>`
-                : ""
-            }
-            ${
-              updatableSafe.length > 0
-                ? `<button type="button" id="su-update-all" class="su-btn su-btn-sm ${selectedCount > 0 ? "" : "su-btn-primary"}" ${state.bulkUpdating ? "disabled" : ""}>
-                     ${state.bulkUpdating ? "Updating…" : `Update All (${updatableSafe.length})`}
-                   </button>`
-                : ""
-            }
-          </div>
+        <div class="su-subnote">
+          Update All excludes self/manager service (${esc(updatableSelf.map((s) => s.name).join(", "))}) — select or update it individually.
         </div>
       `;
     }
 
-    if (!snap.hasCachedScan && services.length > 0) {
-      html += `
-        <div class="su-alert su-alert-info">
-          <span>No cached registry scan yet. Click <strong>Check Updates</strong> to compare your ${services.length} Swarm services against their OCI registries.</span>
-        </div>
-      `;
-    }
-
-    const visible = filteredServices();
-    const selectableVisible = visible.filter((s) => !s.ignored);
-    const allVisibleSelected = selectableVisible.length > 0 && selectableVisible.every((s) => state.selectedIds.has(s.id));
-
+    // Main table or understated empty state
     if (visible.length === 0) {
-      html += `<div class="su-empty">${services.length === 0 ? "No Swarm services found in this cluster." : "No services match the current filter."}</div>`;
+      if (state.filterTab === "updates" && !state.search && state.selectedStack === "all") {
+        if (!snap.hasCachedScan && services.length > 0) {
+          html += `
+            <div class="su-empty">
+              <span class="su-empty-icon">${ICONS.refresh(false)}</span>
+              <p class="su-empty-title">No update check yet</p>
+              <p class="su-empty-desc">${services.length} Swarm services discovered. Run a check to compare running digests against your registries.</p>
+              <button type="button" id="su-empty-check" class="su-btn su-btn-accent" ${state.checking ? "disabled" : ""}>Check Updates</button>
+            </div>
+          `;
+        } else {
+          html += `
+            <div class="su-empty">
+              <span class="su-empty-icon">${ICONS.checkCircle(30)}</span>
+              <p class="su-empty-title">All Swarm services are up to date</p>
+              <p class="su-empty-desc">${summary.totalServices ?? 0} services checked · Last checked ${esc(formatRelativeTime(snap.lastCheckedAt))}${summary.needsAttention ? ` · ${summary.needsAttention} need attention` : ""}</p>
+              <div style="display:inline-flex;gap:0.5rem">
+                <button type="button" class="su-btn" data-tab="all">View all services</button>
+                ${summary.needsAttention ? `<button type="button" class="su-btn" data-tab="attention">View attention (${summary.needsAttention})</button>` : ""}
+              </div>
+            </div>
+          `;
+        }
+      } else {
+        html += `
+          <div class="su-empty">
+            <p class="su-empty-title">No matching services</p>
+            <p class="su-empty-desc">Try clearing your search or stack filter.</p>
+          </div>
+        `;
+      }
     } else {
+      const selectableVisible = visible.filter((s) => !s.ignored);
+      const allVisibleSelected = selectableVisible.length > 0 && selectableVisible.every((s) => state.selectedIds.has(s.id));
+
       html += `
         <div class="su-table-wrap">
           <table class="su-table">
@@ -1731,10 +1598,11 @@
                 <th style="width:32px">
                   <input type="checkbox" id="su-select-all" ${allVisibleSelected ? "checked" : ""} aria-label="Select all visible services" />
                 </th>
-                <th>Service</th>
-                <th>Image &amp; Tag</th>
-                <th>Running → Latest Digest</th>
-                <th>Status</th>
+                <th>Stack</th>
+                <th>Name</th>
+                <th>Version</th>
+                <th>Image</th>
+                <th>Last Checked</th>
                 <th style="text-align:right">Actions</th>
               </tr>
             </thead>
@@ -1742,24 +1610,18 @@
               ${visible.map((s) => {
                 const isUpdating = state.updatingIds.has(s.id);
                 const checked = state.selectedIds.has(s.id);
-                const color = stackColor(s.stackName);
-                const replicasLabel = s.mode === "global" ? `global (${s.runningReplicas}/${s.replicas})` : `${s.runningReplicas}/${s.replicas}`;
-                const digestSourceTip = s.digestSource && s.digestSource !== "spec"
-                  ? `Resolved from running ${s.digestSource} (service spec has no @sha256 digest)`
-                  : s.currentDigest
-                    ? "Pinned in Swarm service spec"
-                    : "No @sha256 digest in service spec or node images";
-
-                const currentChip = s.currentDigest
-                  ? `<button type="button" class="su-digest-chip" data-copy="${esc(s.currentDigest)}" title="Click to copy running digest:\n${esc(s.currentDigest)}\n${esc(digestSourceTip)}">${esc(s.shortCurrentDigest || s.currentDigest.slice(0, 19))}</button>`
-                  : `<span class="su-digest-chip is-unpinned" title="${esc(digestSourceTip)}">unpinned</span>`;
-
-                const latestChip = s.latestDigest
-                  ? `<button type="button" class="su-digest-chip ${s.status === "update_available" ? "is-new" : ""}" data-copy="${esc(s.latestDigest)}" title="Click to copy latest remote digest:\n${esc(s.latestDigest)}">${esc(s.shortLatestDigest || s.latestDigest.slice(0, 19))}</button>`
-                  : `<span style="color:var(--su-muted-fg)">—</span>`;
-
-                const isPrimaryAction = s.status === "update_available" || s.status === "unpinned";
-                const updateLabel = isUpdating ? "Updating…" : "Force Update";
+                const replicasText = s.mode === "global" ? `${s.runningReplicas}/${s.replicas}` : `${s.runningReplicas}/${s.replicas}`;
+                const imageTipParts = [s.rawImage];
+                if (s.specUnpinned && s.digestSource) {
+                  imageTipParts.push(`Running digest resolved via ${s.digestSource}`);
+                }
+                if (s.resolver === "arcane") {
+                  imageTipParts.push(`Checked via Arcane registry${s.authUsername ? ` (${s.authUsername})` : ""}`);
+                } else if (s.resolver === "oci") {
+                  imageTipParts.push(`Checked via OCI client${s.authUsername ? ` (${s.authUsername})` : ""}`);
+                }
+                const checkedTip = s.checkedAt ? formatExactTime(s.checkedAt) : "Not checked yet";
+                const btnClass = s.status === "update_available" ? "su-btn su-btn-sm su-btn-accent" : "su-btn su-btn-sm";
 
                 return `
                   <tr class="${s.ignored ? "is-ignored" : ""}">
@@ -1767,67 +1629,50 @@
                       <input type="checkbox" class="su-row-check" data-svc-id="${esc(s.id)}" ${checked ? "checked" : ""} aria-label="Select ${esc(s.name)}" />
                     </td>
                     <td>
-                      <div class="su-svc-cell">
-                        <div class="su-svc-top">
-                          <a class="su-svc-link" href="${esc(serviceUrl(s.id))}" target="_top" title="${esc(s.name)}">${esc(s.shortName)}</a>
-                          ${s.isSelfService ? `<span class="su-mini-badge su-mini-self" title="Arcane manager/agent service — excluded from Update All and ordered last in bulk updates">Self</span>` : ""}
-                          ${s.ignored ? `<span class="su-mini-badge">Ignored</span>` : ""}
-                        </div>
-                        <div class="su-svc-top">
-                          <span class="su-stack-tag ${s.stackName ? "" : "is-standalone"}" style="--stack-color:${esc(color)}">${esc(s.stackName || "standalone")}</span>
-                          <span style="font-size:0.71rem;color:var(--su-muted-fg);font-family:var(--su-mono)">${esc(replicasLabel)}</span>
-                        </div>
-                      </div>
+                      <span class="su-stack-cell">
+                        ${ICONS.layers}
+                        <span>${esc(s.stackName || "—")}</span>
+                      </span>
                     </td>
                     <td>
-                      <div class="su-image-cell">
-                        <span class="su-image-name" title="${esc(s.rawImage)}">${esc(s.displayImage)}</span>
-                        <div class="su-image-sub">
-                          <span>${esc(s.displayRegistry || "docker.io")}</span>
-                          ${s.specUnpinned && s.digestSource ? `<span class="su-mini-badge su-mini-source" title="${esc(digestSourceTip)}">via ${esc(s.digestSource)}</span>` : ""}
-                        </div>
+                      <div class="su-name-cell">
+                        <a class="su-name-link" href="${esc(serviceUrl(s.id))}" target="_top" title="${esc(s.name)}">${esc(s.shortName)}</a>
+                        <span class="su-replicas" title="${esc(s.mode || "replicated")} replicas">${esc(replicasText)}</span>
+                        ${s.isSelfService ? `<span class="su-subtle-tag" title="Arcane manager/agent service — excluded from Update All and updated last">Self</span>` : ""}
+                        ${s.ignored ? `<span class="su-subtle-tag">Ignored</span>` : ""}
                       </div>
                     </td>
+                    <td>${renderVersionCell(s)}</td>
                     <td>
-                      <div class="su-digest-cell">
-                        <div class="su-digest-row">
-                          ${currentChip}
-                          <span class="su-arrow">→</span>
-                          ${latestChip}
-                        </div>
-                      </div>
+                      <span class="su-image-cell" title="${esc(imageTipParts.join("\n"))}">
+                        <span style="color:var(--muted-foreground);display:inline-flex;flex-shrink:0">${ICONS.image}</span>
+                        <span class="su-image-text">${esc(s.displayImage)}</span>
+                      </span>
                     </td>
-                    <td>
-                      <div class="su-status-cell">
-                        ${statusBadgeHTML(s)}
-                        ${
-                          s.error
-                            ? `<span class="su-status-note" title="${esc(s.error)}">${esc(s.error)}</span>`
-                            : s.note
-                              ? `<span class="su-status-note">${esc(s.note)}</span>`
-                              : ""
-                        }
-                      </div>
-                    </td>
+                    <td class="su-time-cell" title="${esc(checkedTip)}">${esc(formatCheckedAt(s.checkedAt))}</td>
                     <td style="text-align:right">
                       <div class="su-row-actions">
                         <button type="button"
-                                class="su-btn su-btn-sm ${isPrimaryAction ? (s.isSelfService ? "su-btn-warning" : "su-btn-primary") : ""}"
+                                class="${btnClass}"
                                 data-force-update="${esc(s.id)}"
                                 ${isUpdating || state.bulkUpdating ? "disabled" : ""}>
-                          ${esc(updateLabel)}
+                          ${isUpdating ? "Updating…" : "Update"}
                         </button>
                         <button type="button"
-                                class="su-btn su-btn-icon"
+                                class="su-btn su-btn-icon su-btn-ghost"
                                 data-recheck="${esc(s.id)}"
                                 title="Re-check this service"
-                                ${state.checking || isUpdating ? "disabled" : ""}>↻</button>
+                                aria-label="Re-check ${esc(s.shortName)}"
+                                ${state.checking || isUpdating ? "disabled" : ""}>
+                          ${ICONS.refresh(false)}
+                        </button>
                         <button type="button"
-                                class="su-btn su-btn-icon"
+                                class="su-btn su-btn-icon su-btn-ghost"
                                 data-toggle-ignore="${esc(s.name)}"
                                 data-ignored="${s.ignored ? "true" : "false"}"
-                                title="${s.ignored ? "Unignore service" : "Ignore service"}">
-                          ${s.ignored ? "👁" : "⊘"}
+                                title="${s.ignored ? "Restore service" : "Ignore service"}"
+                                aria-label="${s.ignored ? "Restore" : "Ignore"} ${esc(s.shortName)}">
+                          ${s.ignored ? ICONS.eye : ICONS.eyeOff}
                         </button>
                       </div>
                     </td>
@@ -1853,15 +1698,15 @@
       const nextSearch = document.getElementById("su-search-input");
       if (nextSearch) {
         nextSearch.focus();
-        if (selStart !== null && selEnd !== null) {
-          nextSearch.setSelectionRange(selStart, selEnd);
-        }
+        if (selStart !== null && selEnd !== null) nextSearch.setSelectionRange(selStart, selEnd);
       }
     }
   }
 
   function bindEvents() {
     document.getElementById("su-check-btn")?.addEventListener("click", () => void runRegistryCheck([]));
+    document.getElementById("su-empty-check")?.addEventListener("click", () => void runRegistryCheck([]));
+    document.getElementById("su-refresh-btn")?.addEventListener("click", () => void loadInitial(false));
     document.getElementById("su-retry-btn")?.addEventListener("click", () => void loadInitial(true));
     document.getElementById("su-banner-close")?.addEventListener("click", () => {
       state.banner = null;
@@ -1926,7 +1771,7 @@
     document.querySelectorAll("[data-del-reg]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const host = btn.getAttribute("data-del-reg") || "";
-        if (host) void callSaveSettings({ action: "delete-registry", host }, `Removed credentials for ${host}`);
+        if (host) void callSaveSettings({ action: "delete-registry", host }, `Removed override for ${host}`);
       });
     });
 
@@ -1938,7 +1783,7 @@
       const insecure = Boolean(document.getElementById("su-cred-insecure")?.checked);
       const ok = await callSaveSettings(
         { action: "upsert-registry", host, username, token, insecure, keepToken: state.credForm.editing },
-        `Saved credentials for ${host}`
+        `Saved override for ${host}`
       );
       if (ok) {
         state.credForm = { host: "", username: "", token: "", insecure: false, editing: false };
@@ -1955,7 +1800,7 @@
 
     document.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.filterTab = btn.getAttribute("data-tab") || "all";
+        state.filterTab = btn.getAttribute("data-tab") || "updates";
         render();
       });
     });
@@ -2044,7 +1889,7 @@
         if (serviceName) {
           void callSaveSettings(
             { action: "toggle-ignore", serviceName, ignored: !currentlyIgnored },
-            currentlyIgnored ? `Unignored ${serviceName}` : `Ignored ${serviceName}`
+            currentlyIgnored ? `Restored ${serviceName}` : `Ignored ${serviceName}`
           );
         }
       });

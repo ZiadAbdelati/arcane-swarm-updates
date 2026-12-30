@@ -18,11 +18,12 @@ import (
 const (
 	pluginID      = "swarm-updates"
 	pluginName    = "Swarm Updates"
-	pluginVersion = "0.1.0"
+	pluginVersion = "0.2.0"
 
-	defaultScheduleCron = "0 */6 * * *"
-	defaultPageLimit    = 100
-	maxPages            = 100
+	defaultScheduleCron  = "0 */6 * * *"
+	defaultPageLimit     = 100
+	maxPages             = 100
+	arcaneCheckBatchSize = 25
 
 	storageKeyScanCache = "scan-cache"
 	storageKeyRegCreds  = "registry-creds"
@@ -41,6 +42,9 @@ const (
 	digestSourceTask      = "task"
 	digestSourceContainer = "container"
 	digestSourceImage     = "image"
+
+	resolverArcane = "arcane"
+	resolverOCI    = "oci"
 )
 
 type (
@@ -106,6 +110,24 @@ type (
 		PinnedReferences []string `json:"pinnedReferences"`
 	}
 
+	// arcaneImageUpdateEntry matches types.ImageUpdateResponse from Arcane v3.5.1.
+	arcaneImageUpdateEntry struct {
+		ImageRef       string `json:"imageRef,omitempty"`
+		UpdateType     string `json:"updateType"`
+		CurrentVersion string `json:"currentVersion,omitempty"`
+		LatestVersion  string `json:"latestVersion,omitempty"`
+		CurrentDigest  string `json:"currentDigest,omitempty"`
+		LatestDigest   string `json:"latestDigest,omitempty"`
+		Error          string `json:"error,omitempty"`
+		BlockedReason  string `json:"blockedReason,omitempty"`
+		AuthMethod     string `json:"authMethod,omitempty"`
+		AuthUsername   string `json:"authUsername,omitempty"`
+		AuthRegistry   string `json:"authRegistry,omitempty"`
+		HasUpdate      bool   `json:"hasUpdate"`
+		Blocked        bool   `json:"blocked,omitempty"`
+		UsedCredential bool   `json:"usedCredential,omitempty"`
+	}
+
 	// nodeDigestMap holds running image digests discovered from node containers & images
 	// (used as fallback when a Swarm service spec omits @sha256:...).
 	nodeDigestMap struct {
@@ -140,11 +162,15 @@ type (
 
 	// Stored in KV under "scan-cache". Keyed by canonical tag ref for compactness.
 	cachedTagEntry struct {
-		LatestDigest string `json:"latestDigest,omitempty"`
-		MediaType    string `json:"mediaType,omitempty"`
-		Error        string `json:"error,omitempty"`
-		AuthRequired bool   `json:"authRequired,omitempty"`
-		CheckedAt    string `json:"checkedAt"`
+		LatestDigest   string `json:"latestDigest,omitempty"`
+		LatestVersion  string `json:"latestVersion,omitempty"`
+		MediaType      string `json:"mediaType,omitempty"`
+		Resolver       string `json:"resolver,omitempty"` // "arcane" or "oci"
+		AuthUsername   string `json:"authUsername,omitempty"`
+		UsedCredential bool   `json:"usedCredential,omitempty"`
+		Error          string `json:"error,omitempty"`
+		AuthRequired   bool   `json:"authRequired,omitempty"`
+		CheckedAt      string `json:"checkedAt"`
 	}
 
 	scanCacheDoc struct {
@@ -199,6 +225,10 @@ type (
 		SpecUnpinned    bool   `json:"specUnpinned,omitempty"`
 		LatestDigest    string `json:"latestDigest,omitempty"`
 		ShortLatest     string `json:"shortLatestDigest,omitempty"`
+		LatestVersion   string `json:"latestVersion,omitempty"`
+		Resolver        string `json:"resolver,omitempty"` // arcane, oci
+		AuthUsername    string `json:"authUsername,omitempty"`
+		UsedCredential  bool   `json:"usedCredential,omitempty"`
 		Status          string `json:"status"` // update_available, up_to_date, unpinned, auth_required, error, unchecked
 		Error           string `json:"error,omitempty"`
 		Note            string `json:"note,omitempty"`
@@ -264,15 +294,16 @@ func main() {
 		Name:    pluginName,
 		Version: pluginVersion,
 		Author:  "ZiadAbdelati",
-		Description: "Check Docker Swarm services for newer OCI registry image digests and trigger 1-click or bulk Force Updates. " +
-			"Supports multi-arch manifests, live container RepoDigest fallback for unpinned specs, private registry credentials, " +
-			"scheduled background scans, and automatic cluster deduplication.",
+		Description: "Check Docker Swarm services for newer OCI image digests using Arcane's saved Container Registries " +
+			"and trigger 1-click or bulk Force Updates. Supports multi-arch manifests, live container RepoDigest fallback " +
+			"for unpinned specs, scheduled background scans, and automatic cluster deduplication.",
 		Permissions: []string{
 			"swarm:read",
 			"swarm-services:list",
 			"swarm-services:update",
 			"containers:list",
 			"images:list",
+			"image-updates:check",
 		},
 		Frontend: plugin.Frontend{
 			Entry: "dist/index.html",
@@ -519,17 +550,10 @@ func runCheck(ctx context.Context, call apiCaller, cfg map[string]any, onlyServi
 		}
 	}
 
-	batchResults := ociFetcher.FetchDigestsBatch(ctx, refsToCheck, mergedCreds, defaultWorkerCount)
 	checkedAt := nowFunc().Format(time.RFC3339)
-
-	for tagRef, res := range batchResults {
-		cache.Tags[tagRef] = cachedTagEntry{
-			LatestDigest: res.Digest,
-			MediaType:    res.MediaType,
-			Error:        res.Error,
-			AuthRequired: res.AuthError,
-			CheckedAt:    checkedAt,
-		}
+	resolvedEntries := resolveRemoteDigests(ctx, call, refsToCheck, mergedCreds, checkedAt)
+	for tagRef, entry := range resolvedEntries {
+		cache.Tags[tagRef] = entry
 	}
 
 	// On a full scan, prune stale cache entries for images no longer used by any service.
@@ -551,6 +575,180 @@ func runCheck(ctx context.Context, call apiCaller, cfg map[string]any, onlyServi
 
 	fallbacks := resolveFallbackDigests(call, services, externalDigests)
 	return assembleStatus(status, services, cache, ignored, settings, fallbacks), nil
+}
+
+// resolveRemoteDigests uses Arcane's built-in `check-images` (`action=batch`) as the PRIMARY
+// resolver so all Container Registries saved in Arcane (GHCR, Docker Hub, ECR, custom registries)
+// are used automatically with zero credential duplication.
+//
+// Refs whose registry host has an explicit override in plugin Settings (or any refs where
+// `check-images` failed / returned an error / wasn't permitted) seamlessly fall back to `oci.go`.
+func resolveRemoteDigests(
+	ctx context.Context,
+	call apiCaller,
+	refs []ImageRef,
+	overrideCreds map[string]RegistryCredential,
+	checkedAt string,
+) map[string]cachedTagEntry {
+	unique := make(map[string]ImageRef, len(refs))
+	order := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		if ref.DigestOnly || ref.CanonicalTag == "" {
+			continue
+		}
+		if _, exists := unique[ref.CanonicalTag]; !exists {
+			unique[ref.CanonicalTag] = ref
+			order = append(order, ref.CanonicalTag)
+		}
+	}
+
+	entries := make(map[string]cachedTagEntry, len(order))
+	if len(order) == 0 {
+		return entries
+	}
+
+	arcaneCandidates := make([]ImageRef, 0, len(order))
+	ociFallback := make([]ImageRef, 0)
+	for _, key := range order {
+		ref := unique[key]
+		if _, hasOverride := overrideCreds[NormalizeRegistryHost(ref.Registry)]; hasOverride {
+			ociFallback = append(ociFallback, ref)
+		} else {
+			arcaneCandidates = append(arcaneCandidates, ref)
+		}
+	}
+
+	// 1. Primary path: Arcane's built-in check-images?action=batch (uses Arcane's saved Container Registries!).
+	arcaneErrors := make(map[string]arcaneImageUpdateEntry)
+	if len(arcaneCandidates) > 0 {
+		batchResults, err := checkImagesViaArcane(call, arcaneCandidates)
+		if err != nil {
+			// Permission denied, unsupported, or transient error -> fall back to OCI client for all candidates.
+			ociFallback = append(ociFallback, arcaneCandidates...)
+		} else {
+			for _, ref := range arcaneCandidates {
+				entry, ok := batchResults[ref.CanonicalTag]
+				if ok && entry.LatestDigest != "" && entry.Error == "" {
+					entries[ref.CanonicalTag] = cachedTagEntry{
+						LatestDigest:   strings.ToLower(strings.TrimSpace(entry.LatestDigest)),
+						LatestVersion:  strings.TrimSpace(entry.LatestVersion),
+						Resolver:       resolverArcane,
+						AuthUsername:   strings.TrimSpace(entry.AuthUsername),
+						UsedCredential: entry.UsedCredential,
+						CheckedAt:      checkedAt,
+					}
+					continue
+				}
+				if ok {
+					arcaneErrors[ref.CanonicalTag] = entry
+				}
+				ociFallback = append(ociFallback, ref)
+			}
+		}
+	}
+
+	// 2. Fallback / Override path: direct OCI Distribution v2 client (`oci.go`).
+	if len(ociFallback) > 0 {
+		ociResults := ociFetcher.FetchDigestsBatch(ctx, ociFallback, overrideCreds, defaultWorkerCount)
+		for _, ref := range ociFallback {
+			res := ociResults[ref.CanonicalTag]
+			if res.Digest != "" && res.Error == "" {
+				cred := overrideCreds[NormalizeRegistryHost(ref.Registry)]
+				entries[ref.CanonicalTag] = cachedTagEntry{
+					LatestDigest:   strings.ToLower(strings.TrimSpace(res.Digest)),
+					MediaType:      res.MediaType,
+					Resolver:       resolverOCI,
+					AuthUsername:   cred.Username,
+					UsedCredential: cred.Username != "" || cred.Token != "",
+					CheckedAt:      checkedAt,
+				}
+				continue
+			}
+
+			// Both failed; keep the clearest error / auth classification.
+			errMsg := res.Error
+			authRequired := res.AuthError
+			if ae, hadArcane := arcaneErrors[ref.CanonicalTag]; hadArcane && ae.Error != "" {
+				if isAuthErrorText(ae.Error) {
+					authRequired = true
+				}
+				if errMsg == "" {
+					errMsg = ae.Error
+				}
+			}
+			entries[ref.CanonicalTag] = cachedTagEntry{
+				Resolver:     resolverOCI,
+				Error:        errMsg,
+				AuthRequired: authRequired,
+				CheckedAt:    checkedAt,
+			}
+		}
+	}
+
+	return entries
+}
+
+// checkImagesViaArcane calls Arcane's `check-images` (`POST /agents/{id}/images/updates/check?action=batch`)
+// in bounded chunks, sending tag-only refs (no @sha256:...) so Arcane resolves remote digests using
+// its saved Container Registries (even for `not_pulled` images!).
+func checkImagesViaArcane(call apiCaller, refs []ImageRef) (map[string]arcaneImageUpdateEntry, error) {
+	out := make(map[string]arcaneImageUpdateEntry, len(refs))
+	for start := 0; start < len(refs); start += arcaneCheckBatchSize {
+		end := min(start+arcaneCheckBatchSize, len(refs))
+		chunk := refs[start:end]
+
+		imageRefs := make([]string, 0, len(chunk))
+		byQueryRef := make(map[string]string, len(chunk))
+		for _, r := range chunk {
+			queryRef := r.DisplayName
+			if queryRef == "" {
+				queryRef = r.CanonicalTag
+			}
+			imageRefs = append(imageRefs, queryRef)
+			byQueryRef[queryRef] = r.CanonicalTag
+		}
+
+		raw, err := call(plugin.Request{
+			Operation: "check-images",
+			Query:     map[string]string{"action": "batch"},
+			Body: map[string]any{
+				"imageRefs": imageRefs,
+			},
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		var resp apiResponsePayload[map[string]*arcaneImageUpdateEntry]
+		if err := remarshal(raw, &resp); err != nil {
+			return nil, fmt.Errorf("decode check-images response: %w", err)
+		}
+
+		for key, val := range resp.Data {
+			if val == nil {
+				continue
+			}
+			canonical := byQueryRef[key]
+			if canonical == "" {
+				if parsed, parseErr := ParseImageRef(key); parseErr == nil {
+					canonical = parsed.CanonicalTag
+				}
+			}
+			if canonical != "" {
+				out[canonical] = *val
+			}
+		}
+	}
+	return out, nil
+}
+
+func isAuthErrorText(msg string) bool {
+	lower := strings.ToLower(msg)
+	return strings.Contains(lower, "401") ||
+		strings.Contains(lower, "403") ||
+		strings.Contains(lower, "unauthorized") ||
+		strings.Contains(lower, "authentication required") ||
+		strings.Contains(lower, "denied")
 }
 
 func runForceUpdates(ctx context.Context, call apiCaller, cfg map[string]any, requestedIDs []string, externalDigests nodeDigestMap) (updateResponse, error) {
@@ -713,16 +911,11 @@ func resolveFallbackDigests(call apiCaller, services []swarmServicePayload, exte
 		return bundle
 	}
 
-	// 1. Merge external cross-node digests (from all Arcane agent environments).
 	mergeNodeDigestMap(&bundle.nodes, external)
-
-	// 2. Collect local node digests (covers manager node + scheduled background checks).
 	local := collectLocalNodeDigests(call)
 	mergeNodeDigestMap(&bundle.nodes, local)
 
-	// 3. Collect digests from running Swarm tasks (best-effort).
 	if tasks, err := fetchAllPages[swarmTaskPayload](call, "list-swarm-tasks"); err == nil {
-		// Sort newest running tasks first so the latest running task wins per service.
 		slices.SortFunc(tasks, func(a, b swarmTaskPayload) int {
 			ar := strings.EqualFold(strings.TrimSpace(a.CurrentState), "running")
 			br := strings.EqualFold(strings.TrimSpace(b.CurrentState), "running")
@@ -774,7 +967,6 @@ func collectLocalNodeDigests(call apiCaller) nodeDigestMap {
 		if img.ID != "" {
 			imagesByID[img.ID] = img
 		}
-		// Index RepoTags -> RepoDigest for tag-based fallback.
 		for _, rt := range img.RepoTags {
 			if rt == "" || rt == "<none>:<none>" {
 				continue
@@ -800,7 +992,6 @@ func collectLocalNodeDigests(call apiCaller) nodeDigestMap {
 		return out
 	}
 
-	// Prefer newest running containers first.
 	slices.SortFunc(containers, func(a, b containerSummaryPayload) int {
 		if a.Created > b.Created {
 			return -1
@@ -824,14 +1015,12 @@ func collectLocalNodeDigests(call apiCaller) nodeDigestMap {
 			continue
 		}
 
-		// 1. Check container.Image directly for @sha256:...
 		var digest string
 		ctrRef, ctrRefErr := ParseImageRef(c.Image)
 		if ctrRefErr == nil && ctrRef.CurrentDigest != "" {
 			digest = ctrRef.CurrentDigest
 		}
 
-		// 2. Look up container.ImageID in local images -> RepoDigests.
 		if digest == "" && c.ImageID != "" {
 			if img, ok := imagesByID[c.ImageID]; ok {
 				digest = extractBestImageDigest(img, ctrRef.Registry, ctrRef.Repository)
@@ -852,8 +1041,6 @@ func collectLocalNodeDigests(call apiCaller) nodeDigestMap {
 	return out
 }
 
-// extractBestImageDigest extracts a normalized "sha256:..." digest from an image's RepoDigests
-// (or PinnedReferences), preferring entries whose registry and repository match expectedRegistry/expectedRepo.
 func extractBestImageDigest(img imageSummaryPayload, expectedRegistry, expectedRepo string) string {
 	candidates := make([]string, 0, len(img.RepoDigests)+len(img.PinnedReferences))
 	candidates = append(candidates, img.RepoDigests...)
@@ -1009,11 +1196,6 @@ func assembleStatus(
 			item.CanonicalTag = ref.CanonicalTag
 			item.DigestOnly = ref.DigestOnly
 
-			// Resolve current running digest:
-			// 1) Service spec @sha256:...
-			// 2) Running Swarm task spec @sha256:...
-			// 3) Running node container ImageID -> Image RepoDigests (by serviceId / serviceName)
-			// 4) Node image RepoTags -> Image RepoDigests (by canonicalTag)
 			effectiveDigest := ref.CurrentDigest
 			digestSource := ""
 			if effectiveDigest != "" {
@@ -1109,14 +1291,12 @@ func assembleStatus(
 	}
 }
 
-// classifyServiceItem assigns status, latest digest, error, and notes based on the resolved image ref
-// (after spec + task + container/image digest fallback) and the cached remote OCI lookup.
 func classifyServiceItem(item *serviceUpdateItem, ref ImageRef, cached *cachedTagEntry) {
 	if ref.DigestOnly {
 		item.Status = statusUpToDate
 		item.LatestDigest = ref.CurrentDigest
 		item.ShortLatest = ShortDigest(ref.CurrentDigest)
-		item.Note = "Pinned directly by digest (no floating tag)"
+		item.Note = "Pinned directly by digest"
 		return
 	}
 
@@ -1125,30 +1305,32 @@ func classifyServiceItem(item *serviceUpdateItem, ref ImageRef, cached *cachedTa
 		item.MediaType = cached.MediaType
 		item.LatestDigest = cached.LatestDigest
 		item.ShortLatest = ShortDigest(cached.LatestDigest)
+		item.LatestVersion = cached.LatestVersion
+		item.Resolver = cached.Resolver
+		item.AuthUsername = cached.AuthUsername
+		item.UsedCredential = cached.UsedCredential
 	}
 
-	// Only classify as unpinned if NEITHER the service spec NOR any running task/container/image
-	// provided a local digest.
 	if ref.CurrentDigest == "" {
 		item.Status = statusUnpinned
 		if cached != nil && cached.AuthRequired {
-			item.Note = "No local digest found (unpinned spec); registry also requires authentication"
+			item.Note = "No local digest; registry requires authentication"
 		} else if cached != nil && cached.Error != "" {
-			item.Note = "No local digest found (unpinned spec: " + cached.Error + ")"
+			item.Note = "No local digest (" + cached.Error + ")"
 		} else {
-			item.Note = "No @sha256 digest in service spec or node images; Force Update will resolve and pin it"
+			item.Note = "No @sha256 digest in spec or node images"
 		}
 		return
 	}
 
 	if item.SpecUnpinned && item.DigestSource != "" && item.DigestSource != digestSourceSpec {
-		item.Note = fmt.Sprintf("Unpinned spec; running digest resolved from %s", item.DigestSource)
+		item.Note = fmt.Sprintf("Resolved via %s", item.DigestSource)
 	}
 
 	if cached == nil {
 		item.Status = statusUnchecked
 		if item.Note == "" {
-			item.Note = "Not checked yet — click Check Updates"
+			item.Note = "Not checked yet"
 		}
 		return
 	}
@@ -1159,7 +1341,7 @@ func classifyServiceItem(item *serviceUpdateItem, ref ImageRef, cached *cachedTa
 		if item.Error == "" {
 			item.Error = "Registry authentication required"
 		}
-		item.Note = fmt.Sprintf("Add credentials for %s in Settings", DisplayRegistryHost(ref.Registry))
+		item.Note = fmt.Sprintf("Configure %s in Arcane Container Registries or plugin Settings", DisplayRegistryHost(ref.Registry))
 		return
 	}
 
@@ -1180,8 +1362,6 @@ func classifyServiceItem(item *serviceUpdateItem, ref ImageRef, cached *cachedTa
 	item.Status = statusUpdateAvailable
 }
 
-// isSelfOrCriticalService identifies Arcane manager/agent services so bulk updates warn clearly
-// and always execute them last.
 func isSelfOrCriticalService(svc swarmServicePayload) bool {
 	name := strings.ToLower(strings.TrimSpace(svc.Name))
 	stack := strings.ToLower(resolveStackName(svc))
@@ -1205,7 +1385,7 @@ func sortServicesForSafeUpdate(services []swarmServicePayload) {
 		sa, sb := isSelfOrCriticalService(a), isSelfOrCriticalService(b)
 		if sa != sb {
 			if sa {
-				return 1 // self/manager services ALWAYS last
+				return 1
 			}
 			return -1
 		}
@@ -1365,8 +1545,6 @@ func applySettingsAction(call apiCaller, cfg map[string]any, action string, para
 	return buildSettingsView(merged, ignored), nil
 }
 
-// mergeCredentials combines optional static credentials from plugin Config (data/plugins.yaml)
-// with credentials saved via the UI in plugin storage (storage takes precedence per host).
 func mergeCredentials(cfg map[string]any, stored storedCredsDoc) map[string]RegistryCredential {
 	out := make(map[string]RegistryCredential)
 
@@ -1396,7 +1574,6 @@ func mergeCredentials(cfg map[string]any, stored storedCredsDoc) map[string]Regi
 	return out
 }
 
-// buildSettingsView returns a frontend-safe view where credential tokens are strictly omitted.
 func buildSettingsView(creds map[string]RegistryCredential, ignored []string) settingsView {
 	hosts := slices.Sorted(maps.Keys(creds))
 	masked := make([]maskedRegistryCredential, 0, len(hosts))
@@ -1435,7 +1612,6 @@ func loadScanCache(call apiCaller) scanCacheDoc {
 }
 
 func saveScanCache(call apiCaller, doc scanCacheDoc) error {
-	// Ensure serialized size fits comfortably within Arcane's 64 KiB KV value limit.
 	encoded, err := json.Marshal(doc)
 	if err != nil {
 		return err
@@ -1632,7 +1808,6 @@ func parseStringSliceParam(v any) []string {
 	}
 }
 
-// compareNatural compares strings case-insensitively with numeric segments ordered numerically.
 func compareNatural(a, b string) int {
 	al, bl := strings.ToLower(a), strings.ToLower(b)
 	i, j := 0, 0
